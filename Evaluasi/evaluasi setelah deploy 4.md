@@ -1,9 +1,0 @@
-ketika sedang berada di pasar dan alun-alun, untuk klik map sudah tidak kembali ke lahan, tetapi ketika klik menu lainnya masih kembali ke lahan, perbaiki agar klik menu-menu lainnya ketika di pasar dan alun-alun tidak kembali ke lahan lagi.
-untuk alun-alun simpan di menu bawah di samping pasar saja, keluarkan dari dalam menu menu.
-saya belum melihat karma selama evaluasi sampai saat ini terisi. apakah aktif? dimana pemain bisa mencari petunjuk tentang karma? tolong buatkan.
-untuk petak baru, sebelum membelinya  tampilan sembunyikan atau buat garis putus-putus saja. buatkan agar dapat dipindah-pindahkan lokasinya oleh pemain. 
-di pusat pengetahuan, tolong ubah isinya jadi menampilkan tutorial cara membuat kompos yang baik, cara mengolah plastik yang baik dan cara mengolah sampah lainnya dengan lengkap. pertahankan penanganan sampah b3.
-untuk limbah b3 ketika klik diserahkan, tolong buatkan agar ada npc yang khusus menjemputnya. berikan minimal kuantitas penjemputannya adalah 10kg.
-pada menu pusat energi di kotak cek catatan listrik, tidak usah disebutkan syarat tier ascendant dan god. biarkan pemain bebas memilih.
-tambahkan satu npc di sebelah Bengkel Alat Daur Ulang yaitu, "Transformasi Sampah" menyulap sampah terpilah menjadi bentuk lain seperti furniture dari plastik bekas, ban bekas dan lainnya, mengubah sampah residu menjadi bahan bangunan yang aman. hasil outputnya bisa dipajang di area lahan atau dijual di alun-alun. 
-untuk pot plastik ketika dibuat oleh pemain, maka akan muncul di gudang, jadikan pot plastik tersebut bisa digunakan untuk menananam skala mikro. pot tersebut bisa dipindah-pindahkan oleh pemain.
