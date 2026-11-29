@@ -193,6 +193,36 @@ details.tut h5{margin:10px 0 4px;font-size:13px;color:#e8f07a}
 .tut-warn{margin:8px 0 0;padding:6px 8px;border-radius:8px;background:#7a2a1eaa;font-size:12.5px}
 .tut-alt{font-size:12.5px;margin:8px 0 0}
 .tut-grid{grid-template-columns:1fr !important}
+.misi.rahasia{border-style:dashed;opacity:.85}
+html,body,canvas,button,a{-webkit-tap-highlight-color:transparent}
+canvas#scene{touch-action:none;-webkit-user-select:none;user-select:none;outline:none}
+/* #4 Gaia's hint hides itself on phones/tablets so it never covers the river end */
+#gaiaBar{transition:opacity .35s,transform .35s}
+body.gaia-sembunyi #gaiaBar{opacity:0;transform:translateY(20px);pointer-events:none}
+#gaiaBuka{display:none;position:fixed;left:10px;bottom:calc(var(--nav) + 10px);z-index:16;width:44px;height:44px;border-radius:50%;border:2px solid var(--gold);background:radial-gradient(#7bd88f,#1c5a39);font-size:20px;box-shadow:0 4px 12px #0009;padding:0}
+body.gaia-sembunyi:not(.sheet-on):not(.cine) #gaiaBuka{display:grid;place-items:center}
+#gaiaBuka.ada::after{content:"";position:absolute;top:-2px;right:-2px;width:12px;height:12px;border-radius:50%;background:#e53935;border:2px solid #fff}
+#klaimToast{position:fixed;top:calc(var(--top) + 10px);left:50%;transform:translateX(-50%);z-index:60;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none;width:min(520px,calc(100vw - 20px))}
+#klaimToast div{background:linear-gradient(#2f7a45,#1b4d2c);border:2px solid #9be37f;border-radius:12px;padding:8px 14px;color:#fff;font-weight:700;font-size:14px;box-shadow:0 8px 20px #0009;animation:toastIn .35s ease,toastOut .5s ease 4s forwards;text-align:center}
+@keyframes toastIn{from{opacity:0;transform:translateY(-12px)}to{opacity:1;transform:none}}
+@keyframes toastOut{to{opacity:0;transform:translateY(-8px)}}
+#lencanaPop{position:fixed;inset:0;z-index:150;display:grid;place-items:center;background:rgba(4,14,9,.72);backdrop-filter:blur(3px);padding:16px}
+#lencanaPop[hidden]{display:none}
+.lp-kartu{position:relative;overflow:hidden;width:min(380px,100%);text-align:center;padding:22px 20px 18px;border-radius:20px;background:linear-gradient(#24563a,#10301f);border:2px solid var(--gold);box-shadow:0 0 50px #f0cf7a55;animation:lpIn .5s cubic-bezier(.2,1.4,.4,1)}
+@keyframes lpIn{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+.lp-sinar{position:absolute;inset:-40%;background:conic-gradient(from 0deg,transparent 0 10%,#f0cf7a22 10% 15%,transparent 15% 35%,#f0cf7a22 35% 40%,transparent 40% 60%,#f0cf7a22 60% 65%,transparent 65% 85%,#f0cf7a22 85% 90%,transparent 90%);animation:putar 12s linear infinite;pointer-events:none}
+@keyframes putar{to{transform:rotate(360deg)}}
+.lp-kecil{position:relative;letter-spacing:.25em;color:var(--gold);font-weight:800}
+.lp-gambar{position:relative;width:150px;height:150px;margin:10px auto 6px;display:grid;place-items:center}
+.lp-gambar img{max-width:100%;max-height:100%;filter:drop-shadow(0 6px 16px #000a)}
+.lp-gambar .medali{width:136px;height:136px;border-radius:50%;display:grid;place-items:center;font-size:64px;background:radial-gradient(circle at 35% 30%,#fff4cf,#e5be5c 55%,#9e7423);border:5px solid #fff2c6;box-shadow:0 6px 18px #000a}
+.lp-kartu h2{position:relative;margin:4px 0;font-size:22px;color:#fff}
+.lp-kartu p{position:relative;margin:4px 0 8px;color:#e1f0d8;font-size:14px}
+.lp-jeda{position:relative;display:block;opacity:.7;margin-bottom:10px}
+.lp-tombol{position:relative;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.lp-tombol button{min-height:44px;padding:8px 16px}
+#lencanaPop{overflow:auto}
+.lp-tombol .act{justify-content:center;text-align:center}
 .kms-cari-g{width:100%;margin:8px 0;padding:9px 12px;border-radius:10px;border:1px solid #4d7a5c;background:#0b1d14;color:#fff;font-size:14px}
 .kms-gg h5{margin:10px 0 4px;font-size:13px;color:#e8f07a}
 .kms-ig{padding:6px 0;border-top:1px solid #ffffff1a;font-size:13.5px;line-height:1.4}
@@ -392,6 +422,37 @@ button.link{min-height:0;padding:0 4px;background:none;border:none;color:var(--g
   #pre .body{padding:18px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* #6 phone turned sideways: slim bars so the map gets the height */
+@media (orientation:landscape) and (max-height:520px){
+  #top{padding:3px 8px;gap:6px;flex-wrap:nowrap}
+  .logo div,.chip small,.bdg-count,#tKarma{display:none}
+  .logo img{width:24px;height:24px}
+  .av-dot{width:28px;height:28px}
+  .pl b{font-size:12px}
+  .chips{flex-wrap:nowrap;gap:4px;margin-left:auto}
+  .chip{padding:2px 6px 2px 3px;font-size:11px}
+  .chip img{width:18px;height:18px}
+  .ib{width:30px;height:30px;min-height:30px;font-size:13px}
+  .ib-menu span{display:none}
+  #nav{width:min(620px,calc(100vw - 120px));bottom:max(3px,env(safe-area-inset-bottom));padding:3px;gap:3px;border-radius:12px}
+  #nav button{min-height:38px;font-size:10px;flex-direction:row;gap:4px;border-radius:9px}
+  #nav button span.ic{font-size:16px;height:18px}
+  #nav button span.ic img{height:18px}
+  #sheet{max-height:calc(100dvh - var(--top) - var(--nav) - 14px);bottom:calc(var(--nav) + 6px);width:min(760px,calc(100vw - 16px))}
+  #gaiaBar{bottom:calc(var(--nav) + 6px);padding:4px 8px;max-width:560px}
+  #gaiaBar .g-ava{width:26px;height:26px;font-size:13px}
+  #gaiaBar .g-txt{font-size:11.5px}
+  #status{font-size:12px;padding:4px 10px}
+  #sungaiAlert{bottom:calc(var(--nav) + 8px);right:10px;left:auto;font-size:12px}
+  .lp-kartu{padding:10px 16px 12px;width:min(520px,100%);display:grid;grid-template-columns:auto 1fr;column-gap:14px;align-items:center;text-align:left}
+  .lp-kartu .lp-kecil{grid-column:1/-1;text-align:center}
+  .lp-gambar{grid-row:2/6;width:96px;height:96px;margin:4px 0}
+  .lp-gambar .medali{width:90px;height:90px;font-size:42px;border-width:3px}
+  .lp-kartu h2{font-size:18px;margin:2px 0}
+  .lp-kartu p{margin:0 0 4px;font-size:13px}
+  .lp-jeda{margin-bottom:6px}
+  .lp-tombol{justify-content:flex-start}
+}
 </style>
 </head>
 <body>
@@ -432,6 +493,18 @@ button.link{min-height:0;padding:0 4px;background:none;border:none;color:var(--g
   <div style="flex:1"><b id="celTitle" style="color:var(--gold);display:block"></b><small id="celSub" style="color:#e7f3df"></small></div>
   <button type="button" id="celSkip" style="min-height:36px;padding:4px 10px">Tutup</button>
 </div>
+<div id="klaimToast" aria-live="polite"></div>
+<div id="lencanaPop" hidden role="dialog" aria-modal="true" aria-labelledby="lpJudul">
+  <div class="lp-kartu">
+    <div class="lp-sinar"></div>
+    <small class="lp-kecil" id="lpJenis">LENCANA BARU</small>
+    <div class="lp-gambar" id="lpGambar"></div>
+    <h2 id="lpJudul"></h2>
+    <p id="lpSub"></p>
+    <small class="lp-jeda">⏸ Permainan dijeda sebentar</small>
+    <div class="lp-tombol"><button type="button" class="act hint" id="lpShare">📤 Bagikan</button><button type="button" id="lpLanjut">▶ Lanjut bermain</button></div>
+  </div>
+</div>
 <div id="replayBox" hidden style="position:fixed;inset:0;z-index:210;background:#030808">
   <button type="button" id="replayClose" style="position:fixed;top:14px;right:16px;z-index:220;background:#000c;border:1px solid var(--gold);border-radius:20px;padding:6px 14px">✕ Tutup Replay</button>
   <iframe id="replayFrame" style="position:absolute;inset:0;width:100%;height:100%;border:0" allow="autoplay; fullscreen"></iframe>
@@ -439,6 +512,7 @@ button.link{min-height:0;padding:0 4px;background:none;border:none;color:var(--g
 
 
 <!-- Contextual Gaia Dialog + BHI -->
+<button type="button" id="gaiaBuka" aria-label="Tampilkan petunjuk Gaia">🌿</button>
 <div id="gaiaBar">
   <div class="g-ava">🌿</div>
   <div class="g-txt"><b>GAIA</b><div id="gaiaMsg">Selamat datang. Dari tempat kecil inilah perjalananmu dimulai. Hilangkan sampahku.</div></div>
@@ -492,8 +566,8 @@ button.link{min-height:0;padding:0 4px;background:none;border:none;color:var(--g
 <script src="/assets/tn_avatar.js?v=a5"></script>
 <script src="/assets/tn_mesin.js?v=e4"></script>
 <script src="/assets/tn_suara.js?v=c1"></script>
-<script src="/assets/tn_istilah.js?v=1"></script>
-<script src="/assets/ff_modules.js?v=a6"></script>
+<script src="/assets/tn_istilah.js?v=2"></script>
+<script src="/assets/ff_modules.js?v=a8"></script>
 <script>
 const el = id => document.getElementById(id);
 const esc = s => (window.TN_FF ? window.TN_FF.esc(s) : String(s ?? ''));
@@ -574,6 +648,7 @@ async function send(payload) {
     playSfx(payload.aksi, res.ok);
     if (data.state) { state = data.state; meta = hidrasiMeta(data.meta); received = Date.now(); onNewLitter(); renderUI(); }
     el('status').textContent = data.pesan || 'Selesai.';
+    tampilKlaim(data.klaim);
     if (res.ok && (payload.aksi === 'panen' || payload.aksi.startsWith('jual_') || payload.aksi === 'ambil_dle')) {
       spawnBurst(av.x, av.y - 60, payload.aksi.startsWith('jual_') ? '#f4c430' : '#7bd88f');
     }
@@ -612,6 +687,7 @@ async function fetchState() {
     if (!data.state.diterima) { location.href = '/'; return; }  // landing page plays the cinematic first
     const first = !state;
     state = data.state; meta = hidrasiMeta(data.meta); received = Date.now();
+    tampilKlaim(data.klaim);
     window.TN_IS_ADMIN = !!(data.akun && data.akun.admin);
     if (first && !state.intro_selesai) startCine();
     onNewLitter();
@@ -1045,6 +1121,73 @@ function sheetBenda(uid, s, closeBtn) {
     ${b.ditanam ? '' : `<div class="menu-row"><button class="act" data-a="simpan_benda" data-uid="${uid}"><b>📦 Simpan pot ke gudang</b><small>Kembali menjadi 850 g pot</small></button></div>`}`;
 }
 
+// ===== Evaluasi 29 Nov #2/#3: auto-claimed missions (toast) + badge popup that pauses the game, with a portrait share card
+let JEDA = false, celOtomatis = null, lencanaAktif = null;
+function tampilKlaim(list) {
+  (list || []).forEach((t, i) => setTimeout(() => {
+    const d = document.createElement('div'); d.textContent = '✅ ' + t; el('klaimToast').appendChild(d);
+    setTimeout(() => d.remove(), 4600);
+    if (sfxOn && window.TN_SUARA && TN_SUARA.bel) TN_SUARA.bel();
+  }, i * 700));
+}
+const IKON_TIER = { tier: '🏅', god: '👑', badge: '🎖️' };
+function gambarLencana(cel) {
+  return cel.ikon ? `<img src="/assets/sprites/${cel.ikon}" alt="">` : `<div class="medali">${IKON_TIER[cel.type] || '🏅'}</div>`;
+}
+function bukaLencana(cel) {
+  if (lencanaAktif === cel.id && !el('lencanaPop').hidden) return;
+  lencanaAktif = cel.id; JEDA = true;
+  el('lpJenis').textContent = cel.type === 'god' ? 'TIER TERTINGGI' : cel.type === 'tier' ? 'TIER BARU' : 'LENCANA BARU';
+  el('lpGambar').innerHTML = gambarLencana(cel);
+  el('lpJudul').textContent = cel.title.replace(/^Lencana: /, '');
+  el('lpSub').textContent = cel.subtitle;
+  el('lencanaPop').hidden = false;
+  el('lpLanjut').onclick = () => { el('lencanaPop').hidden = true; JEDA = false; lencanaAktif = null; send({ aksi: 'tutup_selebrasi', id: cel.id }); };
+  el('lpShare').onclick = () => bagikanLencana(cel);
+}
+async function kartuLencana(cel) {   // 1080 x 1920 portrait card for stories / status
+  const W = 1080, H = 1920, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d');
+  const gr = x.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#1d4d33'); gr.addColorStop(0.55, '#0f2c1d'); gr.addColorStop(1, '#081a11');
+  x.fillStyle = gr; x.fillRect(0, 0, W, H);
+  x.save(); x.translate(W / 2, 760); x.globalAlpha = 0.16; x.fillStyle = '#f0cf7a';
+  for (let i = 0; i < 16; i++) { x.rotate(Math.PI / 8); x.beginPath(); x.moveTo(0, 0); x.lineTo(-60, -900); x.lineTo(60, -900); x.closePath(); x.fill(); }
+  x.restore();
+  x.strokeStyle = '#e8c56e'; x.lineWidth = 8; x.strokeRect(40, 40, W - 80, H - 80);
+  x.textAlign = 'center';
+  x.fillStyle = '#f0cf7a'; x.font = 'bold 64px Georgia, serif'; x.fillText('TERRA GRANUMA', W / 2, 190);
+  x.fillStyle = '#cfe8c8'; x.font = 'italic 34px Georgia, serif'; x.fillText('Peradaban Bumi Baru', W / 2, 248);
+  x.fillStyle = '#9be37f'; x.font = 'bold 40px system-ui'; x.fillText(cel.type === 'god' ? 'TIER TERTINGGI' : cel.type === 'tier' ? 'TIER BARU' : 'LENCANA BARU', W / 2, 420);
+  if (cel.ikon) {
+    const im = new Image(); im.src = `/assets/sprites/${cel.ikon}`;
+    await new Promise(r => { im.onload = r; im.onerror = r; });
+    if (im.naturalWidth) { const s = 460 / Math.max(im.naturalWidth, im.naturalHeight); x.drawImage(im, W / 2 - im.naturalWidth * s / 2, 760 - im.naturalHeight * s / 2, im.naturalWidth * s, im.naturalHeight * s); }
+  } else {
+    const rg = x.createRadialGradient(W / 2 - 60, 700, 20, W / 2, 760, 230); rg.addColorStop(0, '#fff4cf'); rg.addColorStop(0.55, '#e5be5c'); rg.addColorStop(1, '#9e7423');
+    x.fillStyle = rg; x.beginPath(); x.arc(W / 2, 760, 220, 0, Math.PI * 2); x.fill(); x.lineWidth = 14; x.strokeStyle = '#fff2c6'; x.stroke();
+    x.font = '200px system-ui'; x.fillStyle = '#000'; x.fillText(IKON_TIER[cel.type] || '🏅', W / 2, 830);
+  }
+  const bungkus = (t, y, maks, lh) => { const kata = t.split(' '); let baris = ''; for (const k of kata) { if (x.measureText(baris + k).width > maks && baris) { x.fillText(baris.trim(), W / 2, y); y += lh; baris = ''; } baris += k + ' '; } x.fillText(baris.trim(), W / 2, y); return y; };
+  x.fillStyle = '#ffffff'; x.font = 'bold 76px Georgia, serif'; let y = bungkus(cel.title.replace(/^Lencana: /, ''), 1130, 900, 88);
+  x.fillStyle = '#e1f0d8'; x.font = '40px system-ui'; y = bungkus(cel.subtitle, y + 80, 860, 54);
+  x.fillStyle = '#f0cf7a'; x.font = 'bold 54px Georgia, serif'; x.fillText(state.nama || 'Penjaga Bumi', W / 2, 1560);
+  x.fillStyle = '#cfe8c8'; x.font = '36px system-ui'; x.fillText(`Penjaga dari ${state.kota || 'Bumi'} · Tier ${state.tier}`, W / 2, 1616);
+  x.fillStyle = '#9fb6a6'; x.font = '32px system-ui'; x.fillText(`Main gratis: ${location.host}`, W / 2, 1760);
+  x.fillStyle = '#f0cf7a'; x.font = 'bold 34px system-ui'; x.fillText('by Sampahku.com', W / 2, 1820);
+  return new Promise(r => c.toBlob(r, 'image/png'));
+}
+async function bagikanLencana(cel) {
+  const blob = await kartuLencana(cel);
+  const nama = `terragranuma-lencana-${Date.now()}.png`, file = new File([blob], nama, { type: 'image/png' });
+  const teks = `Aku mendapat lencana "${cel.title.replace(/^Lencana: /, '')}" di Terra Granuma! Ayo selamatkan Bumi bersama 🌍♻️ ${location.origin}`;
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text: teks, title: 'Terra Granuma' }); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nama; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  el('status').textContent = '🖼️ Kartu lencana (portrait) diunduh. Unggah ke Instagram, WhatsApp, atau TikTok untuk dibagikan.';
+}
+
 /* ===== GAME LOGIC & UI PANELS ===== */
 const fmtKg = g => (g / 1000).toLocaleString('id-ID', { maximumFractionDigits: 2 }) + ' kg';
 const plotLeft = p => Math.max(0, p.detik - (Date.now() - received) / 1000);
@@ -1294,7 +1437,7 @@ function renderSheet() {
     // [mode, icon, title, live subtitle, accent colour, badge]
     const grup = [
       ['🎯 Progres & Prestasi', [
-        ['misi', '📋', 'Misi & Tier', `Naik tier & klaim hadiah · Tier ${gtDone}/9 · Misi ${prDone}/10`, '#d9a43a', nKlaim ? nKlaim + ' siap' : ''],
+        ['misi', '📋', 'Misi & Tier', `Diklaim otomatis · Tier ${gtDone}/9 · Misi ${prDone}/10`, '#d9a43a', nKlaim ? nKlaim + ' siap' : ''],
         ['capai', '🏅', 'Pencapaian', `${meta.pencapaian.filter(p => p.ok).length}/${meta.pencapaian.length} lencana terkumpul`, '#c98a2e'],
         ['profil', '👤', 'Profil', `${esc(s.nama)} · ${esc(s.kota)} · lencana`, '#4f8fc0'],
         ['leaderboard', '🏆', 'Peringkat', 'Bandingkan poin hijaumu', '#b0648f'],
@@ -1332,18 +1475,19 @@ function renderSheet() {
   } else if (sheetMode === 'misi') {
     const gts = meta.gt_missions || [], prs = meta.pr_missions || [], gsg = meta.gsg || {}, ch = meta.chosen_eval || {};
     body = `<div class="sh-head">${back}<h3>📋 Misi &amp; Tier</h3>${closeBtn}</div>
-      <p class="sh-note">Naik tier satu per satu sampai <b>God</b>. Tidak ada batas waktu: God tercapai seiring kerjamu (pulih ${gsg.pulih_kg || 0}/200 kg · listrik dari sampah ${gsg.waste_kwh || 0}/10 kWh · ${gsg.clean_days || 0}/10 hari bersih), tanpa pabrik besar atau top-up.</p>
+      <p class="sh-note">Naik tier satu per satu dengan kerja nyata. Misi yang syaratnya terpenuhi <b>diklaim otomatis</b>, kamu cukup terus bermain.</p>
       <h4 class="sh-sub">🪜 Tangga Tier</h4>
-      <div class="grid">${gts.map(m => `<div class="card-box misi ${m.claimed ? 'ok' : ''}"><b>${m.claimed ? '✅' : m.can_claim ? '🎁' : m.kunci ? '🔒' : '🎯'} Tier ${Number(m.id.slice(2))} · ${m.tier}</b><small>${esc(m.desc)}</small>
+      <div class="grid">${gts.map(m => m.id === 'GT09' && !m.claimed
+        ? `<div class="card-box misi rahasia"><b>✨ Tier 9 · ???</b><small>Rahasia Gaia. Tidak ada yang tahu jalannya, hanya Gaia yang menilai siapa yang layak.</small></div>`
+        : `<div class="card-box misi ${m.claimed ? 'ok' : ''}"><b>${m.claimed ? '✅' : m.kunci ? '🔒' : '🎯'} Tier ${Number(m.id.slice(2))} · ${m.tier}</b><small>${esc(m.desc)}</small>
         ${m.claimed ? '' : progresMisi(m.progress)}
         <small>🎁 Hadiah sekali: <b>${m.grant_gc.toLocaleString('id-ID')} GC</b> + lencana tier</small>
-        ${m.claimed ? '<small class="ok-t">✓ Sudah diklaim</small>' : m.can_claim ? `<button class="act hint" data-a="klaim_gt" data-id="${m.id}">🎁 Klaim ${m.tier}</button>`
-          : m.kunci ? `<small class="kunci">🔒 ${esc(m.kunci)}</small>` : `<small class="saran">💡 ${esc(m.saran)}</small>`}</div>`).join('')}</div>
+        ${m.claimed ? '<small class="ok-t">✓ Tercapai</small>' : m.kunci ? `<small class="kunci">🔒 ${esc(m.kunci)}</small>` : m.saran ? `<small class="saran">💡 ${esc(m.saran)}</small>` : ''}</div>`).join('')}</div>
       <h4 class="sh-sub">⭐ Misi Tambahan</h4>
       <div class="grid">${prs.map(m => `<div class="card-box misi ${m.claimed ? 'ok' : ''}"><b>${m.claimed ? '✅' : m.can_claim ? '🎁' : '🎯'} ${esc(m.judul)}</b><small>${esc(m.desc)}</small>
         ${m.claimed ? '' : progresMisi(m.progress)}
         <small>🎁 +${m.grant_gc.toLocaleString('id-ID')} GC · lencana ${esc(m.badge)}</small>
-        ${m.claimed ? '<small class="ok-t">✓ Sudah diklaim</small>' : m.can_claim ? `<button class="act hint" data-a="klaim_pr" data-id="${m.id}">🎁 Klaim hadiah</button>` : ''}</div>`).join('')}</div>
+        ${m.claimed ? '<small class="ok-t">✓ Tercapai · lencana didapat</small>' : ''}</div>`).join('')}</div>
       <h4 class="sh-sub">Insiden &amp; Panduan Cepat</h4>` + renderMissions(s);
   } else if (sheetMode === 'capai') {
     body = `<div class="sh-head">${back}<h3>🏅 Pencapaian</h3>${closeBtn}</div>
@@ -1384,7 +1528,7 @@ function renderSheet() {
         <tr><td>B3 Diserahkan Khusus</td><td>${fmtKg(s.b3_serah_g)}</td><td>Jalur pengolah berizin</td></tr>
         <tr><td>Backlog Lingkungan/TPA</td><td>${fmtKg(s.backlog_tpa_g)}</td><td>Limpasan node, insiden &amp; sungai hilir kedaluwarsa</td></tr>
       </table>
-      <p class="sh-note">📒 <b>Cek Catatan Gudang</b> memastikan semua sampah yang masuk sama dengan hasil olahan + air/uap + sisa. Diperlukan untuk naik tier Sorter, Archon, dan God.</p>
+      <p class="sh-note">📒 <b>Cek Catatan Gudang</b> memastikan semua sampah yang masuk sama dengan hasil olahan + air/uap + sisa. Diperlukan untuk naik tier Sorter dan Archon.</p>
       <div class="menu-row"><button type="button" class="act hint" data-a="audit_neraca" ${(st.batch_sejak_audit || 0) > 0 ? '' : 'disabled'}><b>✓ Cek Catatan Gudang</b><small>${(st.batch_sejak_audit || 0) > 0 ? `${st.batch_sejak_audit} hasil olah baru siap dicek` : 'Belum ada hasil olah baru: pilah atau olah dulu'} · sudah dicek ${st.audit_neraca || 0}×</small></button></div>`;
   } else if (sheetMode === 'kota' || sheetMode === 'bumi') {
     body = `<div class="sh-head">${back}<h3>${sheetMode === 'kota' ? '🗺️ Kota Bersama' : '🌍 Bumi Global'}</h3>${closeBtn}</div>
@@ -1498,12 +1642,16 @@ function renderUI() {
   // Celebration queue banner (priority God > tier > badge > coin > mission)
   const cel = (s.celebrations || [])[0];
   window.TN_DUCK = Boolean(cel);
-  if (cel && !cine) {
+  if (cel && !cine && ['badge', 'tier', 'god'].includes(cel.type)) {
+    el('celBar').hidden = true; document.body.classList.remove('cel-on');
+    bukaLencana(cel);
+  } else if (cel && !cine) {
     el('celTitle').textContent = cel.title;
     el('celSub').textContent = cel.subtitle;
     el('celBar').hidden = false;
     document.body.classList.add('cel-on');
     el('celSkip').onclick = () => send({ aksi: 'tutup_selebrasi', id: cel.id });
+    if (celOtomatis !== cel.id) { celOtomatis = cel.id; setTimeout(() => { if (state && (state.celebrations || [])[0] && state.celebrations[0].id === cel.id) send({ aksi: 'tutup_selebrasi', id: cel.id }); }, 6000); }
   } else if (el('celBar')) {
     el('celBar').hidden = true;
     document.body.classList.remove('cel-on');
@@ -2268,7 +2416,7 @@ addEventListener('pointerup', () => {
 let hoverTarget = null;
 function targetDi(wx, wy) {
   if (!state || !state.diterima || cine || scene !== 'lahan') return null;
-  const item = litter().find(t => Math.hypot(wx - t.x, wy - (t.y - 20)) <= 48);
+  const item = sampahDi(wx, wy);
   if (item) return { k: 'sampah', id: item.id };
   const kiniSrv = (meta ? meta.server_time : 0) + (Date.now() - received) / 1000;   // (do not shadow srvNow())
   for (const rv of (state.sampah_sungai || [])) {
@@ -2280,7 +2428,7 @@ function targetDi(wx, wy) {
     const a = DLE_ANCHORS[ev.anchor] || DLE_ANCHORS.road_shoulder;
     if (Math.hypot(wx - a.x, wy - (a.y - 30)) <= 60) return { k: 'insiden', id: ev.id };
   }
-  const hi = (state.hilir || []).findIndex((h, i) => { const p = posHilir(i); return Math.hypot(wx - p.x, wy - (p.y - 12)) <= 30; });
+  const hi = (state.hilir || []).findIndex((h, i) => { const p = posHilir(i); return Math.hypot(wx - p.x, wy - (p.y - 12)) <= jariR(30); });
   if (hi >= 0) return { k: 'hilir', id: state.hilir[hi].id };
   const bd = bendaDi(wx, wy);
   if (bd) return { k: 'benda', id: bd.b.uid };
@@ -2299,6 +2447,30 @@ function targetDi(wx, wy) {
 }
 // touch screens have no hover: clickable things blink briefly when the yard appears and after a tap on empty ground
 const LAYAR_SENTUH = matchMedia('(hover: none)').matches;
+// a finger is ~40 screen px wide: on touch screens targets grow when the map is drawn small (phones)
+const jariR = base => LAYAR_SENTUH ? Math.max(base, 38 / Math.max(0.2, VW.sc)) : base;
+function sampahDi(wx, wy) {
+  let best = null, bd = jariR(48);
+  for (const t of litter()) { const d = Math.hypot(wx - t.x, wy - (t.y - 20)); if (d <= bd) { bd = d; best = t; } }
+  return best;
+}
+// Gaia hint: visible for a few seconds after a new message, then it tucks away (phones, tablets, small screens)
+const GAIA_AUTO = () => LAYAR_SENTUH || innerWidth < 1024 || innerHeight < 560;
+let gaiaTimer = null, gaiaPesanLalu = '';
+function tampilGaia(lama = 7000) {
+  document.body.classList.remove('gaia-sembunyi'); el('gaiaBuka').classList.remove('ada');
+  clearTimeout(gaiaTimer);
+  if (GAIA_AUTO()) gaiaTimer = setTimeout(() => document.body.classList.add('gaia-sembunyi'), lama);
+}
+el('gaiaBuka').onclick = () => tampilGaia(9000);
+el('gaiaBar').addEventListener('click', () => { if (GAIA_AUTO()) { clearTimeout(gaiaTimer); document.body.classList.add('gaia-sembunyi'); } });
+new MutationObserver(() => {
+  const t = el('gaiaMsg').textContent;
+  if (t === gaiaPesanLalu) return;
+  gaiaPesanLalu = t;
+  if (document.body.classList.contains('gaia-sembunyi') && GAIA_AUTO()) { el('gaiaBuka').classList.add('ada'); tampilGaia(6000); } else tampilGaia();
+}).observe(el('gaiaMsg'), { childList: true, characterData: true, subtree: true });
+tampilGaia(9000);
 let kedipSampai = 0;
 const kedip = () => { if (LAYAR_SENTUH && !REDUCED) kedipSampai = T + 100; };
 function drawKedip(s) {
@@ -2325,7 +2497,7 @@ cv.addEventListener('click', e => {
   const r = cv.getBoundingClientRect();
   const wx = (e.clientX - r.left - VW.tx) / VW.sc;
   const wy = (e.clientY - r.top - VW.y0) / VW.sc;
-  const item = litter().find(t => Math.hypot(wx - t.x, wy - (t.y - 20)) <= 48);
+  const item = sampahDi(wx, wy);
   const tb = tombolAlatDi(wx, wy);
   if (tb) {
     if (tb.b.k === 'info') { sheetMode = 'alat:' + tb.a.uid; renderUI(); return; }
@@ -2772,7 +2944,7 @@ function gelapPada(h) {   // 0 = full daylight, 1 = deep night
   return 1;
 }
 const LAMPU = [   // [x, y, radius, ground-pool y or 0]
-  [395, 312, 120, 585], [1420, 478, 120, 690],        // street lamps
+  [395, 312, 200, 585, 'jalan'], [1420, 478, 200, 690, 'jalan'],   // street lamps (orange, wide)
   [612, 322, 70, 0],                                  // shed lamp (sorting area)
   [812, 222, 40, 0], [858, 214, 40, 0], [905, 300, 34, 0],   // office windows
 ];
@@ -2798,7 +2970,18 @@ function drawLangit(h, s, BW = WORLD_W, BH = WORLD_VIEW_H, lampu = LAMPU, pemain
       g.fillStyle = gr; g.beginPath(); g.arc(x, y, rad, 0, Math.PI * 2); g.fill();
     };
     if (a > 0) {
-      lampu.forEach(([x, y, rad, gy]) => {
+      lampu.forEach(([x, y, rad, gy, jenis]) => {
+        if (jenis === 'jalan') {   // Evaluasi 29 Nov #5: brighter orange street light
+          const oranye = (cx, cy, r, k) => { const gr = g.createRadialGradient(cx, cy, 0, cx, cy, r);
+            gr.addColorStop(0, `rgba(255,170,70,${0.75 * k})`); gr.addColorStop(0.5, `rgba(255,140,40,${0.35 * k})`); gr.addColorStop(1, 'rgba(255,130,30,0)');
+            g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill(); };
+          oranye(x, y, rad * 0.35, a);
+          const kon = g.createLinearGradient(0, y, 0, gy);   // light cone from the lamp head to the road
+          kon.addColorStop(0, `rgba(255,170,70,${0.32 * a})`); kon.addColorStop(1, `rgba(255,150,50,${0.12 * a})`);
+          g.fillStyle = kon; g.beginPath(); g.moveTo(x - 10, y); g.lineTo(x + 10, y); g.lineTo(x + rad * 0.95, gy); g.lineTo(x - rad * 0.95, gy); g.closePath(); g.fill();
+          g.save(); g.translate(x, gy); g.scale(1, 0.42); oranye(0, 0, rad * 1.55, a * 0.9); g.restore();
+          return;
+        }
         glow(x, y, rad * 0.45, a);
         if (gy) { g.save(); g.translate(x, gy); g.scale(1, 0.38); glow(0, 0, rad * 1.3, a * 0.8); g.restore(); }
         else glow(x, y, rad, a * 0.6);
@@ -2824,7 +3007,7 @@ let DT = 1, lastFrameMs = 0;   // DT = elapsed time in 60 fps frames (movement s
 function frame(now) {
   DT = lastFrameMs ? Math.min(3, (now - lastFrameMs) / 16.667) : 1;
   lastFrameMs = now;
-  if (!document.hidden) {
+  if (!document.hidden && !JEDA) {
     T++;
     const W = innerWidth, H = innerHeight, dpr = Math.min(W < 760 ? 1 : 1.5, devicePixelRatio || 1);
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) {

@@ -2,8 +2,8 @@
   "passed": 101,
   "failed": 0,
   "total": 101,
-  "p95_ms": 43.02,
-  "snapshot_bytes": 18502,
+  "p95_ms": 33.81,
+  "snapshot_bytes": 19939,
   "results": [
     {
       "ff": "FF01",
@@ -99,7 +99,7 @@
       "ff": "FF04",
       "status": "PASS",
       "name": "River floating trash spawns & conserves missed mass (downstream pile, overflow to backlog)",
-      "detail": "saw_spawn=True, hilir=2400g, backlog=0g"
+      "detail": "saw_spawn=True, hilir=3550g, backlog=0g"
     },
     {
       "ff": "FF04",
@@ -164,7 +164,7 @@
     {
       "ff": "FF10",
       "status": "PASS",
-      "name": "Claim GT01 Awaken succeeds & pushes celebration + journal",
+      "name": "Eval 29 Nov: GT01 Awaken is claimed automatically (notice + celebration + journal), never twice",
       "detail": ""
     },
     {
@@ -429,7 +429,7 @@
       "ff": "FF25",
       "status": "PASS",
       "name": "B2 Buy/sell-used loop never profits (×0,5 and ×2,0 swings)",
-      "detail": "saldo 42,381,200 → 23,046,200"
+      "detail": "saldo 42,382,200 → 23,047,200"
     },
     {
       "ff": "FF25",
@@ -440,7 +440,7 @@
     {
       "ff": "FF25",
       "status": "PASS",
-      "name": "B7 PR09 claimable with komposter S1 + meja S2 + solar S6",
+      "name": "B7 PR09 reached (auto-claimed) with komposter S1 + meja S2 + solar S6",
       "detail": ""
     },
     {
@@ -590,7 +590,7 @@
     {
       "ff": "FF24",
       "status": "PASS",
-      "name": "Perf: API p95=43.0ms (<=500ms), shell_gz=89.0KB (<=250KB), snapshot=18.1KB (<=20KB)",
+      "name": "Perf: API p95=33.8ms (<=500ms), shell_gz=93.0KB (<=250KB), snapshot=19.5KB (<=20KB)",
       "detail": ""
     },
     {

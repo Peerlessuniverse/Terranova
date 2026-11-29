@@ -28,6 +28,7 @@ from engine.gameplay import (
     TITIK_LUAR,
     TITIK_POHON,
     aksi,
+    auto_klaim,
     efek_mesin,
     meta_statis,
     migrasi_state,
@@ -224,8 +225,9 @@ def transaksi(akun_id, payload=None, key=None):
                 else:
                     pesan = aksi(s, payload, kini, cfg)
                     db.execute("INSERT INTO receipt VALUES(?,?,?,?)", (rkey, payload.get("aksi", ""), kanonik, pesan))
+            klaim = [angka_id(k) for k in auto_klaim(s, kini)]   # missions claim themselves (Evaluasi 29 Nov #2)
             db.execute("INSERT OR REPLACE INTO pemain_akun VALUES(?,?)", (akun_id, json.dumps(s)))
-            return {"state": s, "meta": ringkasan_ekstra(s, kini, cfg), "pesan": angka_id(pesan)}
+            return {"state": s, "meta": ringkasan_ekstra(s, kini, cfg), "pesan": angka_id(pesan), "klaim": klaim}
     finally:
         db.close()
 
@@ -521,6 +523,12 @@ class Layanan(BaseHTTPRequestHandler):
             akun = self.akun()
             halaman = "web/index.html" if akun and sudah_diterima(akun["id"]) else "web/landing.html"
             self.kirim((ROOT / halaman).read_bytes(), "text/html; charset=utf-8")
+        elif jalan == "/ending":   # preview of the season ending (owner only; grants nothing)
+            akun = self.akun()
+            lokal = self.client_address[0] in ("127.0.0.1", "::1") and not self.headers.get("Fly-Client-IP")
+            if not akun or not (is_admin(akun) or lokal):   # local test server: any signed-in account may preview
+                return self.send_error(403)
+            self.kirim((ROOT / "web" / "ending.html").read_bytes(), "text/html; charset=utf-8")
         elif jalan == "/akun":
             akun = self.akun()
             self.kirim_json({"masuk": bool(akun), "username": akun["username"] if akun else None, "diterima": sudah_diterima(akun["id"]) if akun else False})

@@ -911,10 +911,12 @@ def drain_vitality(s, amount):
     s["vitality"] = max(5, int(s.get("vitality", 100)) - int(amount))
 
 
-def push_celebration(s, ctype, title, subtitle, priority, kini):
+def push_celebration(s, ctype, title, subtitle, priority, kini, ikon=None):
     """Priority: God(5) > tier(4) > badge(3) > coin(2) > mission(1)."""
     ev_id = f"cel-{ctype}-{len(s['journal'])+1}-{int(kini)}"
     item = {"id": ev_id, "type": ctype, "title": title, "subtitle": subtitle, "priority": priority, "ts": round(kini, 1)}
+    if ikon:
+        item["ikon"] = ikon
     s["celebrations"].append(item)
     s["celebrations"].sort(key=lambda x: (-x["priority"], x["ts"]))
     s["celebrations"] = s["celebrations"][:12]
@@ -1515,7 +1517,7 @@ def daftar_gt(s):
         ("GT06", "Ascendant", "BT06", 250000, "Pulihkan 100 kg sampah, pakai 1 kWh listrik dari sampah, lalu cek catatan listrik.", pulih_kg >= 100 and waste_kwh >= 1 and st["audit_energi"] >= 1),
         ("GT07", "Titan", "BT07", 500000, "Pulihkan 150 kg sampah, pakai 5 kWh listrik dari sampah, bekerja bersih 7 hari, B3 aman.", pulih_kg >= 150 and waste_kwh >= 5 and days >= 7 and b3_aman(s)),
         ("GT08", "Archon", "BT08", 1000000, "Pulihkan 200 kg sampah, pakai 10 kWh listrik dari sampah, bekerja bersih 10 hari, cek catatan gudang.", pulih_kg >= 200 and waste_kwh >= 10 and days >= 10 and st.get("audit_neraca", 0) >= 1),
-        ("GT09", "God", "BT09", 2500000, "Lulus Ujian Gaia: penuhi semua syarat God di bawah. Tidak butuh kekayaan atau pabrik besar.", gsg["passed"]),
+        ("GT09", "God", "BT09", 2500000, "Rahasia Gaia.", gsg["passed"]),
     ]
     # Progress terukur per syarat [label, nilai, target, satuan] + saran langkah berikutnya (Addendum 11 §2: UI misi
     # menampilkan kondisi, progress, hadiah, alasan terkunci dan alternatif)
@@ -1532,8 +1534,7 @@ def daftar_gt(s):
         "GT06": [["Sampah dipulihkan", pk, 100, "kg"], ["Listrik dari sampah", wk, 1, "kWh"], ["Cek catatan listrik", st["audit_energi"], 1, "×"]],
         "GT07": [["Sampah dipulihkan", pk, 150, "kg"], ["Listrik dari sampah", wk, 5, "kWh"], ["Hari kerja bersih", days, 7, "hari"], ["B3 belum dijemput (≥10 kg)", b3_belum_dijemput_kg(s), 0, "kg"]],
         "GT08": [["Sampah dipulihkan", pk, 200, "kg"], ["Listrik dari sampah", wk, 10, "kWh"], ["Hari kerja bersih", days, 10, "hari"], ["Cek catatan gudang", an, 1, "×"]],
-        "GT09": [["Sampah dipulihkan", pk, 200, "kg"], ["Listrik dari sampah", wk, 10, "kWh"], ["Hari kerja bersih", days, 10, "hari"],
-                 ["Cek catatan gudang", an, 1, "×"], ["Cek catatan listrik", st["audit_energi"], 1, "×"], ["B3 belum dijemput (≥10 kg)", b3_belum_dijemput_kg(s), 0, "kg"]],
+        "GT09": [],   # Evaluasi 29 Nov #1: the way to God stays hidden
     }
     saran = {
         "GT02": "Pungut sampah di sekitar lahan, pilah, olah, lalu jual satu lot di Pasar.",
@@ -1543,7 +1544,7 @@ def daftar_gt(s):
         "GT06": "Olah 5 kg organik menjadi biogas di Pusat Energi, nyalakan genset, lalu Cek Catatan Listrik.",
         "GT07": "Lanjutkan siklus biogas setiap hari dan serahkan B3 ke jalur khusus di Pabrik.",
         "GT08": "Jaga ritme: pulihkan sampah, jalankan biogas, dan cek catatan gudang setelah mengolah.",
-        "GT09": "Semua syarat God berasal dari kerja nyata: tidak bisa dibeli dan tidak butuh pabrik besar.",
+        "GT09": "",
     }
     out = []
     prev_claimed = True
@@ -1611,6 +1612,30 @@ def daftar_pencapaian(s):
         ("bersih", 8, "Lahan Bersih", "Bersihkan semua sampah di halaman lahanmu.", len(TITIK_DALAM) - dalam_sisa if s["diterima"] else 0, len(TITIK_DALAM)),
     ]
     return [{"id": i, "ikon": f"badges_{ik}.webp", "judul": j, "desk": d, "nilai": min(n, t), "target": t, "ok": n >= t} for i, ik, j, d, n, t in data]
+
+
+def auto_klaim(s, kini):
+    """Evaluasi 29 Nov #2/#3: missions are claimed automatically as soon as they are met; the player only gets an on-screen
+    notice. Newly earned legacy badges become a badge celebration (popup + share). Returns the notices."""
+    if not s.get("diterima"):
+        return []
+    pesan = []
+    for _ in range(12):                      # tiers in order (each one may unlock the next)
+        g = next((x for x in daftar_gt(s) if x["can_claim"] and not x["claimed"]), None)
+        if not g:
+            break
+        pesan.append(aksi(s, {"aksi": "klaim_gt", "id": g["id"]}, kini))
+    for p in [x for x in daftar_pr(s) if x["can_claim"] and not x["claimed"]]:
+        pesan.append(aksi(s, {"aksi": "klaim_pr", "id": p["id"]}, kini))
+    ok = [p for p in daftar_pencapaian(s) if p["ok"]]
+    if "lencana_dapat" not in s:             # existing accounts: badges already owned are not announced again
+        s["lencana_dapat"] = [p["id"] for p in ok]
+    for p in ok:
+        if p["id"] not in s["lencana_dapat"]:
+            s["lencana_dapat"].append(p["id"])
+            push_celebration(s, "badge", f"Lencana: {p['judul']}", p["desk"], 3, kini, ikon=p["ikon"])
+            pesan.append(f"Lencana {p['judul']} didapat!")
+    return pesan
 
 
 def petak_dari(s, payload):
@@ -2403,7 +2428,8 @@ def aksi(s, payload, kini, cfg=None):
             s["koin"] += item["grant_gc"]
             s["wallet"]["grant_gc"] += item["grant_gc"]
         prio = 5 if gid == "GT09" else 4
-        push_celebration(s, "god" if gid == "GT09" else "tier", f"Naik Tier: {item['tier']}", item["desc"], prio, kini)
+        push_celebration(s, "god" if gid == "GT09" else "tier", f"Naik Tier: {item['tier']}",
+                         "Gaia mengakuimu sebagai penjaga tertinggi Bumi." if gid == "GT09" else item["desc"], prio, kini)
         update_wealth_and_milestones(s, kini)
         hibah = f" (+{item['grant_gc']:,} GC hibah sekali)" if item["grant_gc"] > 0 else ""
         return f"Selamat! Tier {item['tier']} tercapai{hibah}."

@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Rebirth of Earth · Pratinjau Ending</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Lora:ital@0;1&display=swap" rel="stylesheet">
+<style>
+:root{--gold:#f0cf7a;--gold2:#c89a3a;--ink:#f6f1e3}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;color:var(--ink);font-family:Lora,Georgia,serif;overflow:hidden}
+#panggung{position:fixed;inset:0;overflow:hidden;background:#000}
+.lapis{position:absolute;inset:-4%;background-size:cover;background-position:center;opacity:0;transition:opacity 1.8s ease}
+.lapis.on{opacity:1}
+.lapis.kb1{animation:kb1 14s ease-out forwards}.lapis.kb2{animation:kb2 14s ease-out forwards}.lapis.kb3{animation:kb3 14s ease-out forwards}
+@keyframes kb1{from{transform:scale(1.02)}to{transform:scale(1.12)}}
+@keyframes kb2{from{transform:scale(1.12) translateX(-2%)}to{transform:scale(1.04) translateX(1.5%)}}
+@keyframes kb3{from{transform:scale(1.04) translateY(1.5%)}to{transform:scale(1.14) translateY(-1.5%)}}
+#vignet{position:fixed;inset:0;pointer-events:none;background:linear-gradient(transparent 55%,rgba(0,0,0,.72) 100%),radial-gradient(ellipse at center,transparent 45%,rgba(0,0,0,.65) 100%)}
+#partikel{position:fixed;inset:0;pointer-events:none}
+#teks{position:fixed;left:0;right:0;bottom:9vh;text-align:center;padding:0 6vw;pointer-events:none}
+#teks p{margin:.35em auto;max-width:960px;font-size:clamp(17px,2.4vw,30px);line-height:1.45;text-shadow:0 2px 12px #000,0 0 3px #000;opacity:0;transform:translateY(10px);transition:opacity 1.2s ease,transform 1.2s ease}
+#teks p.on{opacity:1;transform:none}
+#teks p.gaia{font-style:italic;color:#e9f7d8}
+#tengah{position:fixed;inset:0;display:grid;place-items:center;text-align:center;pointer-events:none}
+#tengah .blok{opacity:0;transition:opacity 1.4s ease}
+#tengah .blok.on{opacity:1}
+.kecil{font-family:Cinzel,serif;letter-spacing:.35em;font-size:clamp(12px,1.3vw,16px);color:var(--gold)}
+.besar{font-family:Cinzel,serif;font-size:clamp(34px,6.5vw,92px);letter-spacing:.08em;margin:.15em 0;background:linear-gradient(#fff4cf,#e5be5c 55%,#9e7423);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 14px rgba(240,207,122,.35))}
+.zwm{font-family:Cinzel,serif;font-size:clamp(46px,9vw,130px);color:#bff3a8;text-shadow:0 0 30px rgba(140,230,120,.6)}
+#akhir{position:fixed;inset:0;display:none;place-items:center;background:radial-gradient(ellipse at center,rgba(10,30,18,.55),rgba(0,0,0,.9));padding:16px;overflow:auto}
+#akhir.on{display:grid;animation:muncul 2s ease}
+@keyframes muncul{from{opacity:0}to{opacity:1}}
+.kartu{max-width:720px;width:100%;text-align:center;padding:28px clamp(16px,4vw,40px) 24px;border-radius:22px;background:rgba(8,24,15,.78);border:1px solid rgba(240,207,122,.45);box-shadow:0 0 60px rgba(240,207,122,.15)}
+.segel{width:132px;height:132px;margin:0 auto 6px;display:block;filter:drop-shadow(0 0 18px rgba(240,207,122,.5))}
+.gelar{font-family:Cinzel,serif;font-size:clamp(30px,5vw,54px);margin:4px 0 0;background:linear-gradient(#fff4cf,#e5be5c 55%,#b8862f);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:#cfe8c8;margin:2px 0 14px;font-style:italic}
+.nama{font-family:Cinzel,serif;font-size:clamp(20px,3vw,30px);color:#fff;margin:6px 0 2px}
+.stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:16px 0}
+.stat div{padding:10px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)}
+.stat b{display:block;font-size:20px;color:var(--gold)}.stat small{opacity:.85}
+.chosen{margin:12px auto 0;padding:10px 14px;border-radius:12px;border:1px dashed rgba(240,207,122,.55);color:#f3e2b0;font-size:15px}
+.tombol{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+button,.btn{font:600 15px Lora,Georgia,serif;padding:11px 20px;border-radius:12px;border:1px solid var(--gold2);background:linear-gradient(#e7c56a,#b8862f);color:#1c2418;cursor:pointer;text-decoration:none}
+button.alt,.btn.alt{background:rgba(255,255,255,.08);color:#fff;border-color:rgba(255,255,255,.35)}
+#mulai{position:fixed;inset:0;display:grid;place-items:center;text-align:center;background:radial-gradient(ellipse at center,#0d2a1a,#000);padding:16px}
+#mulai[hidden]{display:none}
+#mulai p{max-width:560px;margin:10px auto 22px;opacity:.85}
+.pita{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:9;font:700 12px/1 Lora,sans-serif;letter-spacing:.2em;padding:7px 14px;border-radius:20px;background:rgba(150,30,30,.75);border:1px solid rgba(255,200,200,.5);color:#fff;white-space:nowrap}
+#lewati{position:fixed;right:14px;bottom:14px;z-index:9;padding:8px 14px;font-size:13px}
+@media (prefers-reduced-motion:reduce){.lapis{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="pita">PRATINJAU ENDING · TIDAK MEMBERI GELAR</div>
+<div id="panggung"></div>
+<canvas id="partikel"></canvas>
+<div id="vignet"></div>
+<div id="tengah"></div>
+<div id="teks"></div>
+<button id="lewati" class="alt" hidden>Lewati ›</button>
+
+<div id="mulai">
+  <div>
+    <div class="kecil">CHAPTER FINAL</div>
+    <div class="besar">The Rebirth of Earth</div>
+    <p>Pratinjau upacara akhir musim ketika ZWM Bumi Global mencapai 100%. Pemain tier God menerima gelar <b>Penjaga Gaia</b> dan, bila memenuhi Jalan Kecukupan, segel <b>Gaia's Chosen</b>.</p>
+    <button id="btnMulai" type="button">▶ Putar ending</button>
+    <a class="btn alt" href="/" style="margin-left:8px">Kembali ke game</a>
+  </div>
+</div>
+
+<div id="akhir">
+  <div class="kartu">
+    <svg class="segel" viewBox="0 0 120 120" aria-hidden="true">
+      <defs><linearGradient id="emas" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4cf"/><stop offset=".55" stop-color="#e5be5c"/><stop offset="1" stop-color="#9e7423"/></linearGradient></defs>
+      <circle cx="60" cy="60" r="56" fill="#0f2a1a" stroke="url(#emas)" stroke-width="4"/>
+      <circle cx="60" cy="60" r="46" fill="none" stroke="url(#emas)" stroke-width="1.5" stroke-dasharray="3 4"/>
+      <circle cx="60" cy="64" r="22" fill="#2f7fc4"/><path d="M45 58c6-6 12-2 16-6 4 4 9 1 13 6-3 6-9 4-12 9-5-3-11 0-17-9z" fill="#5aa04a"/><path d="M50 76c5-3 9 0 14-3 3 2 6 1 8 3-6 5-15 5-22 0z" fill="#5aa04a"/>
+      <path d="M60 42c-2-10 4-18 14-20-1 10-6 17-14 20z" fill="#7bd84f"/><path d="M60 42c2-9-3-16-11-18 0 9 4 15 11 18z" fill="#5aa04a"/>
+    </svg>
+    <div class="kecil">MUSIM 1 · HALL OF ETERNITY</div>
+    <div class="gelar">Penjaga Gaia</div>
+    <div class="sub">Pelindung Bumi Baru</div>
+    <div class="nama" id="nmPemain">Penjaga Bumi</div>
+    <div id="nmKota" style="opacity:.85"></div>
+    <div class="stat">
+      <div><b id="stPulih">0</b><small>kg sampah dipulihkan</small></div>
+      <div><b id="stListrik">0</b><small>kWh listrik dari sampah</small></div>
+      <div><b id="stHari">0</b><small>hari kerja bersih</small></div>
+      <div><b id="stKarma">0%</b><small>Karma Bumi</small></div>
+    </div>
+    <div class="chosen">🌿 <b>Gaia's Chosen · Jalan Kecukupan</b><br><small>Segel kosmetik untuk penjaga yang mencapai God tanpa pabrik besar dan tanpa mengejar kekayaan.</small></div>
+    <p style="margin:14px 0 0;opacity:.85;font-style:italic">“Bumi Baru telah lahir. Ketika musim berganti, aku akan memanggilmu lagi.” — Gaia</p>
+    <div class="tombol"><button id="btnUlang" type="button">↺ Putar ulang</button><a class="btn alt" href="/">Kembali ke game</a></div>
+    <p style="margin:14px 0 0;font-size:12px;opacity:.6">Pratinjau untuk pemilik game. Upacara sungguhan belum aktif dan tidak ada gelar yang tersimpan di akun.</p>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const IMG = n => `/assets/ending/${n}.webp?v=1`;
+let P = { nama: 'Penjaga Bumi', kota: '', pulih: 0, kwh: 0, hari: 0, karma: 0 };
+fetch('/state', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(d => {
+  if (!d) return;
+  const s = d.state || {}, g = (d.meta || {}).gsg || {};
+  P = { nama: s.nama || P.nama, kota: s.kota || '', pulih: g.pulih_kg || 0, kwh: g.waste_kwh || 0, hari: g.clean_days || 0, karma: s.karma || 0 };
+}).catch(() => { });
+['e1_bumi_pulih', 'e2_kota_pulih', 'e3_upacara', 'e4_pohon_abadi'].forEach(n => { const i = new Image(); i.src = IMG(n); });
+
+// ---- timeline: [start s, action]
+const NAMA = () => P.nama;
+const ADEGAN = [
+  { t: 0, tengah: '<div class="kecil">AKHIR MUSIM 1</div><div class="besar">Bumi Global</div><div class="zwm" id="zwm">ZWM 0%</div>', zwm: true },
+  { t: 8, img: 'e1_bumi_pulih', kb: 'kb1', teks: ['Untuk pertama kalinya setelah sekian lama, Bumi bernapas lega.', 'Sungai jernih, udara bersih, dan tidak ada sampah yang hilang begitu saja.'] },
+  { t: 20, img: 'e2_kota_pulih', kb: 'kb2', teks: ['Kota-kota yang dulu tenggelam dalam sampah kini hidup kembali.', 'Setiap gram yang kamu pilah, olah, dan pulihkan menjadi bagian dari kebangkitan ini.'] },
+  { t: 32, img: 'e3_upacara', kb: 'kb3', teks: [() => `“${NAMA()}, kamu mendengar panggilanku ketika banyak orang menutup telinga.”`, '“Hari ini aku memberkatimu sebagai Penjaga Gaia, pelindung Bumi Baru.”'], gaia: true },
+  { t: 45, img: 'e4_pohon_abadi', kb: 'kb1', teks: ['Namamu terukir di Pohon Keabadian, Hall of Eternity, untuk selamanya.', '“Kamu memilih jalan kecukupan, bukan kerakusan. Itulah yang Bumi butuhkan.”'] },
+  { t: 58, akhir: true },
+];
+let timer = [], partOn = false, musik = null;
+function jadwal(dt, f) { timer.push(setTimeout(f, dt * 1000)); }
+function bersih() { timer.forEach(clearTimeout); timer = []; $('panggung').innerHTML = ''; $('teks').innerHTML = ''; $('tengah').innerHTML = ''; $('akhir').classList.remove('on'); }
+function gambar(n, kb) {
+  const d = document.createElement('div'); d.className = 'lapis ' + kb; d.style.backgroundImage = `url(${IMG(n)})`;
+  $('panggung').appendChild(d); requestAnimationFrame(() => requestAnimationFrame(() => d.classList.add('on')));
+  const lama = [...$('panggung').children].slice(0, -1); setTimeout(() => lama.forEach(x => x.remove()), 2000);
+}
+function tulis(baris, gaia) {
+  $('teks').innerHTML = '';
+  baris.forEach((b, i) => { const p = document.createElement('p'); if (gaia) p.className = 'gaia'; p.textContent = typeof b === 'function' ? b() : b; $('teks').appendChild(p);
+    jadwal(0.6 + i * 3.2, () => p.classList.add('on')); });
+  jadwal(10.5, () => $('teks').querySelectorAll('p').forEach(p => p.classList.remove('on')));
+}
+function main() {
+  bersih(); $('mulai').hidden = true; $('lewati').hidden = false; partOn = true;
+  musik = musik || Object.assign(new Audio('/assets/musik/latar_return_to_the_grove.m4a'), { loop: true, volume: 0 });
+  musik.currentTime = 0; musik.play().catch(() => { });
+  const naik = setInterval(() => { musik.volume = Math.min(0.55, musik.volume + 0.02); if (musik.volume >= 0.55) clearInterval(naik); }, 120);
+  ADEGAN.forEach(a => jadwal(a.t, () => {
+    if (a.tengah) {
+      $('tengah').innerHTML = `<div class="blok">${a.tengah}</div>`;
+      requestAnimationFrame(() => $('tengah').firstChild.classList.add('on'));
+      if (a.zwm) { let v = 0; const h = setInterval(() => { v = Math.min(100, v + 1 + Math.floor(v / 30)); const z = $('zwm'); if (z) z.textContent = `ZWM ${v}%`; if (v >= 100) clearInterval(h); }, 55); }
+      jadwal(6.5, () => { const b = $('tengah').firstChild; if (b) b.classList.remove('on'); });
+    }
+    if (a.img) gambar(a.img, a.kb);
+    if (a.teks) tulis(a.teks, a.gaia);
+    if (a.akhir) selesai();
+  }));
+}
+function selesai() {
+  bersih(); $('lewati').hidden = true;
+  gambar('e4_pohon_abadi', 'kb1');
+  $('nmPemain').textContent = P.nama; $('nmKota').textContent = P.kota ? `Penjaga dari ${P.kota}` : '';
+  const f = n => Number(n).toLocaleString('id-ID', { maximumFractionDigits: 1 });
+  $('stPulih').textContent = f(P.pulih); $('stListrik').textContent = f(P.kwh); $('stHari').textContent = f(P.hari); $('stKarma').textContent = f(P.karma) + '%';
+  $('akhir').classList.add('on');
+}
+$('btnMulai').onclick = main;
+$('btnUlang').onclick = main;
+$('lewati').onclick = selesai;
+
+// golden light particles
+const cv = $('partikel'), g = cv.getContext('2d'); let W, H, butir = [];
+function ukur() { W = cv.width = innerWidth; H = cv.height = innerHeight; } ukur(); addEventListener('resize', ukur);
+for (let i = 0; i < 70; i++) butir.push({ x: Math.random(), y: Math.random(), r: 0.6 + Math.random() * 2.2, v: 0.0004 + Math.random() * 0.0012, f: Math.random() * 6 });
+(function loop(t) {
+  g.clearRect(0, 0, W, H);
+  if (partOn && !matchMedia('(prefers-reduced-motion: reduce)').matches) butir.forEach(b => {
+    b.y -= b.v; if (b.y < -0.02) { b.y = 1.02; b.x = Math.random(); }
+    const a = 0.35 + 0.35 * Math.sin(t / 700 + b.f);
+    g.fillStyle = `rgba(255,226,140,${a})`; g.beginPath(); g.arc(b.x * W + Math.sin(t / 1500 + b.f) * 12, b.y * H, b.r, 0, 7); g.fill();
+  });
+  requestAnimationFrame(loop);
+})(0);
+</script>
+</body>
+</html>

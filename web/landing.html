@@ -98,7 +98,7 @@ button,input{font:inherit}
 .info{max-width:1100px;margin:0 auto;padding:64px clamp(16px,5vw,40px) 0}
 .info h2{font:700 clamp(26px,3.4vw,36px)/1.2 var(--serif);color:var(--gold);margin:0 0 12px}
 .info p{color:#dbe7d8;max-width:760px}
-.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:18px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:14px;margin-top:18px}
 .step{padding:16px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
 .step b{display:block;color:#fff;font-size:16px;margin-bottom:4px}
 .step span{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--gold);color:#1d2a22;font-weight:800;margin-bottom:8px}
@@ -167,6 +167,53 @@ footer{margin-top:64px;padding:22px 16px 30px;text-align:center;color:#9fb6a6;fo
 }
 @media (max-width:420px){ .brand{min-width:0} .brand b{font-size:18px;letter-spacing:0} .brand img{width:32px;height:32px} .btn-masuk{padding:8px 12px} }
 @media (prefers-reduced-motion:reduce){ html{scroll-behavior:auto} #introBox{transition:none} }
+
+/* ---------- Evaluasi 29 Nov #8: pastel theme (mint / cream / soft sage) ---------- */
+:root{--bg:#eef7f1;--bg2:#e2f1e8;--panel:#ffffff;--line:#cfe5d8;--gold:#b8892f;--gold2:#d9b766;--txt:#2c4a3e;--leaf:#7cc49a;--pastel-ink:#2c4a3e;--pastel-muted:#5a7a6c}
+body{background:linear-gradient(#f4faf6,#eef7f1 40%,#e9f4ee);color:var(--pastel-ink)}
+.top{background:linear-gradient(#fbfdfbf2,#f2f9f4f2);border-bottom:1px solid var(--line);box-shadow:0 2px 12px #6fae8618}
+.brand b{color:var(--pastel-ink)}
+.links a{color:var(--pastel-ink)}
+.links a:hover{background:#dff0e6}
+.links a.on{border-color:var(--gold2);background:#e6f4ec}
+.btn-masuk{background:#fff;color:var(--pastel-ink);border-color:#9fcdb2}
+.btn-masuk:hover{border-color:var(--gold2)}
+.hero{background:radial-gradient(ellipse at 85% 30%,#d6eee0 0,#e4f3ea 45%,var(--bg) 100%)}
+.art::after{background:linear-gradient(90deg,transparent 88%,#e4f3ea 100%),linear-gradient(transparent 82%,var(--bg) 100%)}
+.tabs button[aria-selected="true"]{background:linear-gradient(#78c294,#56a575)}
+.go{background:linear-gradient(#7ccb98,#55a575);border-color:#4b9468;box-shadow:inset 0 2px 0 #ffffff50,0 4px 12px #55a57540}
+.go:hover{background:linear-gradient(#86d3a2,#5daf7d)}
+.card{background:linear-gradient(#ffffff,#f3faf6);border:1.5px solid var(--line);box-shadow:0 10px 26px #6fae861f}
+.card h3{color:var(--pastel-ink)}
+.card p{color:var(--pastel-muted)}
+.prog{border-color:var(--gold2)}
+.info h2{color:#3f8160}
+.info p{color:var(--pastel-muted)}
+.step{background:#fff;border-color:var(--line);box-shadow:0 6px 16px #6fae8614}
+.step b{color:var(--pastel-ink)}
+.step p{color:var(--pastel-muted)}
+.step span{background:#f3dfa6;color:#5a4410}
+.step.istimewa{background:linear-gradient(#fff8e6,#fdf0cf);border-color:#e8cf8a}
+.step.istimewa span{background:linear-gradient(#f6d77b,#d9a93c);color:#3a2a06}
+.kms-cari{background:#fff;color:var(--pastel-ink);border-color:var(--line)}
+.kms-g{background:#fff;border-color:var(--line)}
+.kms-g h3{color:#3f8160}
+.kms-i dt b{color:var(--pastel-ink)}
+.kms-i dd,.kms-i dt span{color:var(--pastel-muted)}
+footer{color:var(--pastel-muted);border-top-color:var(--line)}
+footer b{color:#3f8160}
+#setupBox{background:radial-gradient(circle at 25% 15%,#e6f5ec 0,#d5ecdf 50%,#c4e2d0 100%)}
+.setup{background:#fbfdfbf7;color:var(--pastel-ink);border-color:var(--gold2);box-shadow:0 20px 50px #2c4a3e33}
+.setup h2{color:#a87a22}
+.setup .lead,.setup .note{color:var(--pastel-muted)}
+.setup .t{color:#a87a22}
+.setup input,.setup select{background:#fff;color:var(--pastel-ink);border-color:var(--line)}
+.gpick button{background:#fff;color:var(--pastel-ink);border-color:var(--line)}
+.gpick button[aria-checked="true"]{border-color:#56a575;background:#e3f3e9;box-shadow:0 0 0 2px #56a57533}
+.sw button{border-color:#2c4a3e33}
+.sw button[aria-checked="true"]{border-color:#2c4a3e;box-shadow:0 0 0 2px var(--gold2)}
+.setup .mulai{background:linear-gradient(#7ccb98,#4f9a6d);border-color:#f3dfa6}
+#temaBtn{background:#ffffffcc;color:var(--pastel-ink);border-color:#9fcdb2}
 </style>
 </head>
 <body>
@@ -238,7 +285,7 @@ footer{margin-top:64px;padding:22px 16px 30px;text-align:center;color:#9fb6a6;fo
   </section>
 
   <section class="strip" aria-label="Fitur utama">
-    <article class="card"><img src="/assets/landing/ic_pabrik.webp" alt=""><div><h3>Bangun Pabrik</h3><p>Kelola limbah, daur ulang, dan ubahnya menjadi sumber daya berharga.</p></div></article>
+    <article class="card"><img src="/assets/landing/ic_pabrik.webp" alt=""><div><h3>Bangun WTE</h3><p>Ubah sampah menjadi energi bersih (Waste-to-Energy) dan sumber daya berharga.</p></div></article>
     <article class="card"><img src="/assets/landing/ic_kota.webp" alt=""><div><h3>Pulihkan Kota</h3><p>Bersihkan, kembangkan, dan hidupkan kembali kota-kota di Bumi.</p></div></article>
     <article class="card"><img src="/assets/landing/ic_bumi.webp" alt=""><div><h3>Selamatkan Bumi</h3><p>Kurangi polusi, seimbangkan ekosistem, dan wujudkan Bumi yang lestari.</p></div></article>
     <article class="card prog">
@@ -260,7 +307,6 @@ footer{margin-top:64px;padding:22px 16px 30px;text-align:center;color:#9fb6a6;fo
 
   <section class="info" id="istilah">
     <h2>Kamus Istilah &amp; Singkatan</h2>
-    <p>Bingung dengan singkatan seperti DRES, BHI, atau B3? Semua istilah yang muncul di dalam game dijelaskan di sini.</p>
     <input type="search" id="kmsCari" class="kms-cari" placeholder="🔎 Cari istilah, misalnya: listrik, plastik, BHI…" autocomplete="off" aria-label="Cari istilah">
     <div class="kms" id="kmsDaftar"></div>
     <p class="kms-kosong" id="kmsKosong" hidden>Istilah tidak ditemukan.</p>
@@ -273,10 +319,11 @@ footer{margin-top:64px;padding:22px 16px 30px;text-align:center;color:#9fb6a6;fo
       <div class="step"><span>2</span><b>Angkut sampah</b><p>Kirim gerobak ke permukiman, pasar, atau tepi sungai dan bawa muatannya ke gerbang.</p></div>
       <div class="step"><span>3</span><b>Pilah &amp; olah</b><p>Pilah menjadi enam fraksi, serahkan B3 ke jalur khusus, olah organik dan plastik.</p></div>
       <div class="step"><span>4</span><b>Tanam, panen, jual</b><p>Rawat Kebun Gaia dengan kompos buatanmu dan jual hasilnya di Pasar Kota.</p></div>
+      <div class="step istimewa"><span>5</span><b>✨ Raih lencana istimewa</b><p>Bermainlah untuk mendapatkan <i>special badge</i> sebagai orang yang terpilih oleh Gaia. Tidak semua orang layak mendapatkannya.</p></div>
     </div>
   </section>
 </main>
-<footer>TERRA GRANUMA · Peradaban Bumi Baru · Chapter I — The Calling of Gaia</footer>
+<footer>TERRA GRANUMA · Peradaban Bumi Baru · Chapter I — The Calling of Gaia<br><b>by Sampahku.com</b></footer>
 
 <!-- opening cinematic: plays right after sign-up, ends with "Aku menerima panggilanmu" / "Ulangi cinematic" -->
 <div id="setupBox" hidden role="dialog" aria-modal="true" aria-labelledby="setupTitle">
@@ -307,7 +354,7 @@ footer{margin-top:64px;padding:22px 16px 30px;text-align:center;color:#9fb6a6;fo
 </div>
 <div id="introBox" hidden></div>
 <script src="/assets/tn_avatar.js?v=a5"></script>
-<script src="/assets/tn_istilah.js?v=1"></script>
+<script src="/assets/tn_istilah.js?v=2"></script>
 
 <script>
 const $ = id => document.getElementById(id);

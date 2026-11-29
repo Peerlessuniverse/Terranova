@@ -199,11 +199,12 @@ def main():
               st2 == 200 and st3 == 200 and st4 == 200 and d4["state"]["energy"]["waste_origin_used_wh"] == 1200)
 
         # FF10 & FF12: GT01-09, legacy badges, Chosen provisional ONLY
-        req("POST", "/aksi", {"key": str(uuid.uuid4()), "aksi": "intro_selesai"})
-        st, raw, _, _ = req("POST", "/aksi", {"key": str(uuid.uuid4()), "aksi": "klaim_gt", "id": "GT01"})
+        st, raw, _, _ = req("POST", "/aksi", {"key": str(uuid.uuid4()), "aksi": "intro_selesai"})
         d_gt = json.loads(raw)
-        check("FF10", "Claim GT01 Awaken succeeds & pushes celebration + journal",
-              st == 200 and "GT01" in d_gt["state"]["gt_claimed"] and len(d_gt["state"]["journal"]) >= 1)
+        st_ulang, _, _, _ = req("POST", "/aksi", {"key": str(uuid.uuid4()), "aksi": "klaim_gt", "id": "GT01"})
+        check("FF10", "Eval 29 Nov: GT01 Awaken is claimed automatically (notice + celebration + journal), never twice",
+              st == 200 and "GT01" in d_gt["state"]["gt_claimed"] and len(d_gt["state"]["journal"]) >= 1
+              and any("Awaken" in k for k in d_gt.get("klaim", [])) and st_ulang == 400)
         check("FF10", "8 legacy badges intact; Saudagar Hijau not auto-unlocked by 1M starter",
               len(d_gt["meta"]["pencapaian"]) == 8 and not next(b for b in d_gt["meta"]["pencapaian"] if b["id"] == "saudagar")["ok"])
         check("FF12", "Gaia's Chosen final_selection_active is strictly False",
@@ -459,9 +460,8 @@ def main():
         aksi2(aksi="pasang_mesin", uid="starter-meja", slot="S2")
         st, d = aksi2(aksi="beli_mesin", machine_id="DRE-001")
         uid = d["state"]["machines_owned"][-1]["uid"]
-        aksi2(aksi="pasang_mesin", uid=uid, slot="S6")
-        st, d = aksi2(aksi="klaim_pr", id="PR09")
-        check("FF25", "B7 PR09 claimable with komposter S1 + meja S2 + solar S6", st == 200)
+        st, d = aksi2(aksi="pasang_mesin", uid=uid, slot="S6")
+        check("FF25", "B7 PR09 reached (auto-claimed) with komposter S1 + meja S2 + solar S6", "PR09" in d["state"]["pr_claimed"])
         st, d = aksi2(aksi="lepas_mesin", uid=uid)
         check("FF25", "B7 lepas_mesin stores the item in the warehouse", st == 200 and not next(m for m in d["state"]["machines_owned"] if m["uid"] == uid).get("pos"))
 

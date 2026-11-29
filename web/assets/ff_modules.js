@@ -236,7 +236,7 @@
           <div class="card-box"><b>📒 Catatan Listrik</b>
             <small>Listrik dari sampah terpakai: <b>${(en.waste_origin_used_wh / 1000).toFixed(2)} kWh</b></small>
             <small>Terbarukan terpakai: <b>${(en.renewable_used_wh / 1000).toFixed(2)} kWh</b></small>
-            <small>Target: 1 kWh untuk tier Ascendant · 10 kWh untuk Archon &amp; God</small>
+            <small>Target: 1 kWh untuk tier Ascendant · 10 kWh untuk Archon</small>
             <button class="act hint" data-a="audit_energi"><b>✓ Cek Catatan Listrik</b><small>Sudah dicek ${st.audit_energi || 0}×</small></button>
           </div>
         </div>`;
@@ -406,7 +406,7 @@
                   'Jangan dicampur ke gerobak atau pengolahan umum, jangan dibakar, jangan dikubur, jangan dibuang ke saluran air.',
                   'Simpan dalam wadah tertutup dan berlabel, jauh dari jangkauan anak-anak, di tempat kering.',
                   'Serahkan ke dropbox/pengumpul B3 resmi atau fasilitas pengolah limbah B3 berizin.'])}
-          ${game('Fraksi B3 hasil pilah disimpan terpisah. Setelah terkumpul minimal 10 kg, petugas B3 berizin datang menjemputnya. Seluruh B3 harus diserahkan untuk syarat tier God.')}`)}
+          ${game('Fraksi B3 hasil pilah disimpan terpisah. Setelah terkumpul minimal 10 kg, petugas B3 berizin datang menjemputnya.')}`)}
         ${bab('📚', 'Kamus Istilah & Singkatan', 'Arti BHI, DRES, B3, GC, GT01 dan singkatan lain di game', `
           <input type="search" id="kmsGame" class="kms-cari-g" placeholder="🔎 Cari istilah, misalnya: listrik, BHI…" autocomplete="off" aria-label="Cari istilah">
           ${(window.TN_ISTILAH || []).map(g => `<div class="kms-gg"><h5>${g.ik} ${g.judul}</h5>${g.isi.map(x =>
@@ -414,7 +414,6 @@
           <p class="sh-note" id="kmsGameKosong" hidden>Istilah tidak ditemukan.</p>`)}
         ${bab('🌍', 'Prinsip Terra Granuma', 'Tidak ada sampah yang hilang', `
           ${poin(['Semua sampah berakhir menjadi produk olahan, uap/air terkendali, residu, B3 berizin, atau tumpukan TPA. Catatan gudang selalu cocok.',
-                  'Tier God bisa dicapai lewat jalur rumah tangga (kompos, biogas mikro, surya) tanpa pabrik besar dan tanpa top-up.',
                   'Angka 1 GC ≈ Rp1 hanya skala edukasi simulasi, bukan uang tunai.'])}`)}
         </div>`;
     }
@@ -428,7 +427,7 @@
           <div style="font-size:40px">${lv[0]}</div>
           <div style="flex:1"><b style="font-size:22px">${k.toLocaleString('id-ID')}% · ${lv[1]}</b>
             <div class="kbar"><i style="width:${Math.min(100, k)}%;background:${lv[2]}"></i><span style="left:25%"></span><span style="left:50%"></span><span style="left:75%"></span></div>
-            <small>Makin <b>rendah</b> makin baik. Syarat tier God: karma ≤ 25%.</small></div>
+            <small>Makin <b>rendah</b> makin baik. Gaia memperhatikannya.</small></div>
         </div>
         <p class="sh-note"><b>Apa itu karma?</b> Karma adalah beban yang kamu tinggalkan pada Bumi: sampah yang dibiarkan bocor ke alam. Karma mulai dari 0% dan <b>hanya naik saat kamu sedang bermain</b>; tidak bertambah ketika kamu offline.</p>
         <h4 class="sh-sub">📈 Yang sedang menaikkan karma</h4>
@@ -505,6 +504,7 @@
         <div class="menu-row">
           <button type="button" id="admSave">💾 Terbitkan Versi Config</button>
           <button type="button" id="admStress">🧪 Reset Akun ke Stress Test 100k GC</button>
+          <a href="/ending" target="_blank" rel="noopener"><button type="button">🎬 Pratinjau Ending</button></a>
           ${c.version > 1 ? `<button type="button" id="admRollback" data-ver="${c.version - 1}">↩️ Rollback ke v${c.version - 1}</button>` : ''}
         </div>
         ${kotakMasukan}

@@ -22,13 +22,9 @@ window.TN_ISTILAH = [
    {
     "k": "Tier",
     "p": "Tingkatan Penjaga",
-    "a": "Sembilan tingkat dari Awaken sampai God. Naik dengan menyelesaikan misi Tier."
+    "a": "Tingkat penjaga, dimulai dari Awaken. Naik otomatis saat misi tier terpenuhi; tingkat tertinggi adalah rahasia Gaia."
    },
-   {
-    "k": "GSG",
-    "p": "Gaia Sustainability Gate",
-    "a": "Ujian akhir menuju tier God: pemulihan sampah, listrik dari sampah, hari kerja bersih, catatan cocok, B3 aman, dan karma ≤ 25%."
-   },
+ 
    {
     "k": "XP / Poin",
     "p": "Poin Hijau",
@@ -43,7 +39,7 @@ window.TN_ISTILAH = [
    {
     "k": "GT01–GT09",
     "p": "Gaia Tier",
-    "a": "Misi naik tier, dari GT01 (Awaken) sampai GT09 (God)."
+    "a": "Misi naik tier, dimulai dari GT01 (Awaken). Diklaim otomatis saat syaratnya terpenuhi."
    },
    {
     "k": "PR01–PR10",
