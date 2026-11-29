@@ -956,7 +956,7 @@ register("21-G02", GLOBAL_START, 0.45, {
   total: 5.45,
   assets: { yard: 'img/G02_yard.webp' },
   render(ctx, t, dur, a) {
-    // Humble Terra Nova starter yard bathed in a narrow shaft of hopeful golden-emerald dawn light
+    // Humble Terra Granuma starter yard bathed in a narrow shaft of hopeful golden-emerald dawn light
     drawPhotoCamera(ctx, a.yard, t, dur, { z0: 1.06, z1: 1.15, x0: -18, x1: 18, y0: 10, y1: -10, filter: 'contrast(1.08) saturate(0.95)' });
     const k = clamp(t / dur);
     drawFilmGrade(ctx, { tint: '#0a1c18', tintAlpha: 0.25 * (1 - 0.5 * k), vignette: 0.48 });
@@ -1050,7 +1050,7 @@ register("23-H01", GLOBAL_START, 0.35, {
     ctx.shadowBlur = 24;
     ctx.drawImage(a.logo, W / 2 - ls / 2, H / 2 - 196, ls, ls);
 
-    // Golden metallic TERRA NOVA title (dead-still centered once settled)
+    // Golden metallic TERRA GRANUMA title (dead-still centered once settled)
     const tg = ctx.createLinearGradient(0, H/2 - 64, 0, H/2 + 24);
     tg.addColorStop(0, '#FFF2C6');
     tg.addColorStop(0.45, '#E5BE5C');
@@ -1058,7 +1058,7 @@ register("23-H01", GLOBAL_START, 0.35, {
     ctx.fillStyle = tg;
     ctx.font = '700 108px Georgia, "Times New Roman", serif';
     ctx.letterSpacing = '12px';
-    ctx.fillText('TERRA NOVA', W / 2 + 6, H / 2 - 20);
+    ctx.fillText('TERRA GRANUMA', W / 2 + 6, H / 2 - 20);
 
     // Subtitle: Peradaban Bumi Baru
     ctx.shadowBlur = 10;

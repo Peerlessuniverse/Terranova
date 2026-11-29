@@ -1,4 +1,4 @@
-// TERRA NOVA — opening cinematic web player.
+// TERRA GRANUMA — opening cinematic web player.
 // The film is drawn in real time on a 2D canvas from WebP stills (scenes.js), clocked by one AAC audio track.
 // Every frame is a pure function of time, so pause/seek/skip are exact and nothing heavy is downloaded.
 import { W, H, loadImage } from './engine.js';

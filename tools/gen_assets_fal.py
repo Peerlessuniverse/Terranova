@@ -126,7 +126,47 @@ SHEETS["pedagang2"] = dict(refs=["yard", "npcsheet"], target_h=150, prompt=STYLE
     "and a bowl of rice in the other; (2) a young Indonesian engineer woman in a yellow safety helmet and orange safety vest "
     "holding a small blue solar panel in both hands. " + BG)
 
+# Evaluasi setelah deploy 1 #7: the player's own yard truck (parked behind the yard name board, drives out on transport jobs)
+SHEETS["veh_mobil"] = dict(refs=["yard"], target_h=None, prompt=STYLE +
+    "The reference shows a small green-and-white pickup truck with a recycling logo parked in the yard. Create TWO sprites of "
+    "THAT SAME truck in a STRICT 90-DEGREE SIDE PROFILE VIEW like a side-scrolling game (camera exactly at the side, no "
+    "three-quarter angle, front of the truck pointing to the RIGHT edge, wheels as flat circles on one horizontal line), in one "
+    "row, well apart: (1) the truck with an EMPTY open cargo bed; (2) the same truck with the cargo bed FULL of tied waste sacks "
+    "and a few cardboard bundles. Identical truck, size and colours in both. " + BG)
+
 BACKGROUNDS = {
+    # Evaluasi setelah deploy 3 #10: inside a player's booth (checkout view)
+    "ruang_toko": dict(refs=["yardfull"], aspect="16:9", prompt=STYLE +
+        "Create a NEW scene in the same pixel-art style: the cosy INSIDE of a small traditional Indonesian market booth (lapak), "
+        "seen from the front like a shop interior in a game, wide 16:9, warm afternoon light. A striped cloth canopy along the top, "
+        "wooden plank walls with shelves holding woven baskets of fresh vegetables, tied sacks of compost, small recycled flower pots "
+        "and bundles of flattened cardboard. A wooden counter in the centre-right foreground. The LEFT third of the picture is an "
+        "empty wooden floor area where the vendor will stand. A hanging oil lamp and a small potted plant. No people, no animals, "
+        "no text, no letters, no price tags with writing."),
+    # Evaluasi setelah deploy 2 #3: shared map where all players meet (Alun-alun Bersama)
+    "alun": dict(refs=["yardfull"], aspect="16:9", prompt=STYLE +
+        "Create a NEW scene in exactly the same isometric camera angle and pixel-art style: a green Indonesian town square "
+        "(alun-alun) seen from above, wide 16:9 landscape, daylight. In the centre a large open paved plaza (light stone tiles) "
+        "with a huge old banyan tree (pohon beringin) in a round low stone planter in the middle; plenty of EMPTY walkable pavement "
+        "around it for many people. Around the plaza: green lawns with flower beds, wooden benches, a few street lamps and small "
+        "trees. Top-left: an open traditional Javanese pendopo pavilion with a joglo roof. Right side of the plaza: one big wooden "
+        "community notice board on two posts (blank, no writing) with a small roof, standing on the pavement. Bottom centre: a paved "
+        "entrance path leaving the bottom edge. No people, no animals, no vehicles, no text, no letters, no writing anywhere."),
+    # same picture as the current yard, edited: no fence, no scrap pile, an open gapura instead of the metal gate,
+    # truck + sign removed (both are now drawn by the game so they can move / be customised)
+    "yard2": dict(refs=["yardfull"], aspect="16:9", prompt=STYLE +
+        "EDIT the reference image. Keep EVERYTHING exactly the same - the same camera, framing, size and position of the "
+        "building, the two sheds, the sorting tables, the barrels, the garden beds, the greenhouse, the compost box, all trees, "
+        "rocks, street lamps, the road with its guard rails, the sidewalk and the river - and change ONLY these things: "
+        "(1) remove the whole grey chain-link fence and all its metal posts around the yard; where the fence was, continue the "
+        "grass and the dirt ground naturally; "
+        "(2) remove the pile of scrap junk on the left side of the yard (old tyres, scrap metal, broken crates, cardboard boxes "
+        "on the ground) and replace it with clean, flat packed dirt ground; "
+        "(3) replace the metal double gate at the front with a simple open traditional Indonesian wooden gapura archway "
+        "(two wooden pillars with a small tiled roof beam on top, no doors, no text) standing at the same place over the dirt path; "
+        "(4) remove the small green pickup truck parked in the middle of the yard and leave plain dirt ground there; "
+        "(5) remove the green recycling sign board standing to the right of the gate and leave grass there. "
+        "The yard should look open and spacious. No people, no vehicles, no text, no letters."),
     "pasar": dict(refs=["yardfull"], aspect="16:9", prompt=STYLE +
         "Create a NEW scene in exactly the same isometric camera angle and pixel-art style: a small traditional Indonesian "
         "neighbourhood market square (pasar), wide 16:9 landscape, daylight. A paved plaza in the centre with two shady trees "

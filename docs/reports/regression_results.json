@@ -1,9 +1,9 @@
 {
-  "passed": 85,
+  "passed": 101,
   "failed": 0,
-  "total": 85,
-  "p95_ms": 65.79,
-  "snapshot_bytes": 16103,
+  "total": 101,
+  "p95_ms": 43.02,
+  "snapshot_bytes": 18502,
   "results": [
     {
       "ff": "FF01",
@@ -98,8 +98,14 @@
     {
       "ff": "FF04",
       "status": "PASS",
-      "name": "River floating trash spawns & conserves missed mass to backlog",
-      "detail": "saw_spawn=True, backlog=2990g"
+      "name": "River floating trash spawns & conserves missed mass (downstream pile, overflow to backlog)",
+      "detail": "saw_spawn=True, hilir=2400g, backlog=0g"
+    },
+    {
+      "ff": "FF04",
+      "status": "PASS",
+      "name": "Deploy1 Downstream pile >= threshold floods the road; picking a piece clears it and conserves mass",
+      "detail": ""
     },
     {
       "ff": "FF05",
@@ -224,7 +230,55 @@
     {
       "ff": "FF13",
       "status": "PASS",
-      "name": "E3 Item cannot straddle the yard fence",
+      "name": "Deploy1 Fence removed: the old fence line is free land now",
+      "detail": ""
+    },
+    {
+      "ff": "FF13",
+      "status": "PASS",
+      "name": "Deploy1 Items cannot block the truck parking spot or the gapura passage",
+      "detail": ""
+    },
+    {
+      "ff": "FF13",
+      "status": "PASS",
+      "name": "Deploy3 Placed items rotate left/right in quarter steps (stored on the server)",
+      "detail": ""
+    },
+    {
+      "ff": "FF04",
+      "status": "PASS",
+      "name": "Deploy3 New litter appears less often after 30 min of continuous play (100% -> 35% at 60 min)",
+      "detail": ""
+    },
+    {
+      "ff": "FF04",
+      "status": "PASS",
+      "name": "Deploy4 Karma rises from leaked waste only during active play, falls with recovery, God needs <= 25%",
+      "detail": ""
+    },
+    {
+      "ff": "FF07",
+      "status": "PASS",
+      "name": "Deploy4 B3 officer collects only from 10 kg; B3 leaves when the officer reaches the warehouse",
+      "detail": ""
+    },
+    {
+      "ff": "FF13",
+      "status": "PASS",
+      "name": "Deploy4 Bought garden plots get a free spot and can be moved; blocked spots are refused",
+      "detail": ""
+    },
+    {
+      "ff": "FF26",
+      "status": "PASS",
+      "name": "Deploy4 Transformasi Sampah: residue/plastic -> products (mass kept), placed & stored, sold per piece in a booth",
+      "detail": ""
+    },
+    {
+      "ff": "FF15",
+      "status": "PASS",
+      "name": "Deploy4 Recycled pot from the warehouse is placed, moved and used for micro planting (faster, half yield)",
       "detail": ""
     },
     {
@@ -237,6 +291,12 @@
       "ff": "FF24",
       "status": "PASS",
       "name": "K1 Static meta (mission texts/targets, land geometry) served once via /meta-statis",
+      "detail": ""
+    },
+    {
+      "ff": "FF05",
+      "status": "PASS",
+      "name": "Deploy1 Pickup popup data: every waste kind has a storage target; mixed bags carry a 100% composition",
       "detail": ""
     },
     {
@@ -318,6 +378,24 @@
       "detail": ""
     },
     {
+      "ff": "FF26",
+      "status": "PASS",
+      "name": "Deploy3 Booth: market goods refused, any price 0..10M GC, booth listed with a sanitised name; seller shown as booth",
+      "detail": ""
+    },
+    {
+      "ff": "FF26",
+      "status": "PASS",
+      "name": "Deploy2 Public profile hides username, e-mail and balance",
+      "detail": ""
+    },
+    {
+      "ff": "FF26",
+      "status": "PASS",
+      "name": "Deploy3 Checkout of 2 items (kompos + free harvest) is atomic: goods & 17.500 GC move, mass conserved, no double or self purchase",
+      "detail": ""
+    },
+    {
       "ff": "FF25",
       "status": "PASS",
       "name": "B1 Non-admin GET hides audit log & reports is_admin=false",
@@ -351,7 +429,7 @@
       "ff": "FF25",
       "status": "PASS",
       "name": "B2 Buy/sell-used loop never profits (×0,5 and ×2,0 swings)",
-      "detail": "saldo 42,398,700 → 23,063,700"
+      "detail": "saldo 42,381,200 → 23,046,200"
     },
     {
       "ff": "FF25",
@@ -375,6 +453,24 @@
       "ff": "FF01",
       "status": "PASS",
       "name": "E4 Character setup stores gender + jacket/hair colour; gender cannot be changed later",
+      "detail": ""
+    },
+    {
+      "ff": "FF01",
+      "status": "PASS",
+      "name": "Deploy1 Unset appearance slots fall back to the sprite's own colours",
+      "detail": ""
+    },
+    {
+      "ff": "FF01",
+      "status": "PASS",
+      "name": "Deploy1 Setup stores city + all 5 appearance slots; 12 colours per slot, 5 skin tones",
+      "detail": ""
+    },
+    {
+      "ff": "FF01",
+      "status": "PASS",
+      "name": "Deploy1 Yard name board takes an emblem from the fixed list only (no free images)",
       "detail": ""
     },
     {
@@ -494,7 +590,7 @@
     {
       "ff": "FF24",
       "status": "PASS",
-      "name": "Perf: API p95=65.8ms (<=500ms), shell_gz=61.6KB (<=250KB), snapshot=15.7KB (<=20KB)",
+      "name": "Perf: API p95=43.0ms (<=500ms), shell_gz=89.0KB (<=250KB), snapshot=18.1KB (<=20KB)",
       "detail": ""
     },
     {

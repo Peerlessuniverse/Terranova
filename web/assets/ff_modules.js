@@ -1,34 +1,78 @@
-/* TERRA NOVA — Feature Freeze v1.0 Modular UI Extensions (Catalog, 15 Crops, Vitality, Energy, Radio, Celebrations, Sandbox, Leaderboard, Card Export, Admin, Feedback) */
+/* TERRA GRANUMA — Feature Freeze v1.0 Modular UI Extensions (Catalog, 15 Crops, Vitality, Energy, Radio, Celebrations, Sandbox, Leaderboard, Card Export, Admin, Feedback) */
 (function () {
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmtGC = n => Number(n || 0).toLocaleString('id-ID') + ' GC';
   const fmtKg = g => (Number(g || 0) / 1000).toLocaleString('id-ID', { maximumFractionDigits: 2 }) + ' kg';
 
-  // ---- Gaia Radio: ONE <audio> element for the whole game (owner's songs in /assets/musik, list in daftar.json).
-  // Sources: 'latar' = instrumental background, 'radio' = songs with vocals, 'tema' = the Terra Nova theme.
-  // Mode 'auto' follows the scene (Lahan → instrumental, Pasar → radio songs) with a soft crossfade; 'latar' / 'radio'
-  // keep one source everywhere. Ducks to 35% during celebrations, pauses while the tab is hidden, and if the browser
-  // blocks autoplay it starts on the player's first tap (autoplay fallback).
+  // ---- Audio (Evaluasi setelah deploy 1 #2): two separate players.
+  //  • Musik latar (BGM) is fixed per place and loops: Lahan = Morning on the Hill (The Return of the Wind once the player
+  //    has used an energy source), Pasar = The Pastoral Way. Return to the Grove plays on the shared map (Alun-alun Bersama).
+  //    The player can only switch it on/off (🎵), not pick tracks.
+  //  • Gaia Radio plays the vocal songs + theme with its own play/stop button (📻). While the radio plays, the BGM fades out.
+  // Both duck to 35% during celebrations, pause while the tab is hidden, and wait for the first tap if autoplay is blocked.
   const ls = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } };
   const MUSIK = { tema: [], latar: [], radio: [] };
-  const SUMBER_LABEL = { latar: '🎻 Musik Latar', radio: '📻 Lagu Radio', tema: '⭐ Lagu Tema' };
+  document.addEventListener('input', e => {   // Pusat Pengetahuan glossary search
+    if (e.target.id !== 'kmsGame') return;
+    const q = e.target.value.trim().toLowerCase(); let ada = 0;
+    document.querySelectorAll('.kms-ig').forEach(i => { const ok = !q || i.dataset.cari.includes(q); i.hidden = !ok; ada += ok; });
+    document.querySelectorAll('.kms-gg').forEach(g => { g.hidden = !g.querySelector('.kms-ig:not([hidden])'); });
+    const k = document.getElementById('kmsGameKosong'); if (k) k.hidden = ada > 0;
+  });
   const fmtDur = d => `${Math.floor(d / 60)}:${String(Math.round(d % 60)).padStart(2, '0')}`;
+  let siap = null;
+  const muat = () => siap || (siap = fetch('/assets/musik/daftar.json', { cache: 'no-cache' }).then(r => r.json()).then(d => { Object.assign(MUSIK, d); }).catch(() => { }));
+
+  function pemutar(volKey, volAwal) {   // one <audio> with smooth fades + ducking
+    const a = new Audio();
+    a.preload = 'auto';
+    const p = { a, fade: 0, fadeTo: 0, nanti: null, vol: Math.min(1, Math.max(0, Number(ls(volKey, volAwal)) || Number(volAwal))), terblokir: false,
+      main() { this.fadeTo = 1; a.play().then(() => { this.terblokir = false; }).catch(() => { this.terblokir = true; }); },
+      jeda() { this.fadeTo = 0; this.nanti = () => a.pause(); },
+      ganti(src, lalu) {   // crossfade to another file
+        const mulai = () => { a.src = src; this.fade = 0; this.main(); lalu && lalu(); };
+        if (!a.paused && this.fade > 0.05) { this.fadeTo = 0; this.nanti = mulai; } else mulai();
+      },
+      setVol(v) { this.vol = v; lsSet(volKey, String(v)); },
+      tick(redam) {
+        this.fade += Math.sign(this.fadeTo - this.fade) * Math.min(Math.abs(this.fadeTo - this.fade), 0.06);
+        if (this.fade <= 0 && this.fadeTo === 0 && this.nanti) { const f = this.nanti; this.nanti = null; f(); }
+        const target = this.vol * this.fade * (window.TN_DUCK ? 0.35 : 1) * redam;
+        a.volume = Math.max(0, Math.min(1, a.volume + (target - a.volume) * 0.35));
+      },
+    };
+    return p;
+  }
+
+  const bgm = {
+    p: pemutar('tn_bgm_vol', '0.45'), on: ls('tn_bgm_on', '1') === '1', jalan: false, id: null,
+    lagu() {   // which loop fits the current place
+      if (window.TN_SCENE === 'pasar') return 'the_pastoral_way';
+      if (window.TN_SCENE === 'alun') return 'return_to_the_grove';   // shared map (Evaluasi setelah deploy 2 #3)
+      const st = (window.TN_STATE && window.TN_STATE.stat) || {};
+      return (st.energi_sumber_dipakai || []).length ? 'the_return_of_the_wind' : 'morning_on_the_hill';
+    },
+    async perbarui() {   // called on scene change, state change, radio start/stop and the first tap
+      await muat();
+      const harus = this.on && !radio.playing;
+      if (!harus) { if (this.jalan) { this.p.jeda(); this.jalan = false; } return; }
+      const id = this.lagu(), t = MUSIK.latar.find(x => x.id === id);
+      if (!t) return;
+      this.p.a.loop = true;
+      if (id !== this.id) { this.id = id; this.p.ganti(t.src); }
+      else if (!this.jalan || this.p.a.paused) this.p.main();
+      this.jalan = true;
+    },
+    toggle() { this.on = !this.on; lsSet('tn_bgm_on', this.on ? '1' : '0'); this.perbarui(); return this.on; },
+  };
+
   const radio = {
-    mode: ['auto', 'latar', 'radio'].includes(ls('tn_musik_mode', 'auto')) ? ls('tn_musik_mode', 'auto') : 'auto',
+    p: pemutar('tn_musik_vol', '0.6'),
     acak: ls('tn_musik_acak', '1') === '1',
-    vol: Math.min(1, Math.max(0, Number(ls('tn_musik_vol', '0.6')) || 0.6)),
-    ingin: ls('tn_musik_on', '1') === '1',   // the player's preference; actual playback waits for a user gesture
-    playing: false,
-    sumber: null, idx: -1, cur: null,
-    el: null, fade: 0, fadeTo: 1, nanti: null, siap: null, terblokir: false,
-    muat() {
-      return this.siap || (this.siap = fetch('/assets/musik/daftar.json').then(r => r.json()).then(d => { Object.assign(MUSIK, d); }).catch(() => { }));
-    },
-    sumberUntuk(scene) {
-      if (this.mode !== 'auto') return this.mode;
-      return scene === 'pasar' ? 'radio' : 'latar';
-    },
+    playing: false, sumber: null, idx: -1, cur: null,
+    get vol() { return this.p.vol; },
+    get terblokir() { return this.p.terblokir; },
     pilihIdx(src, kecuali) {
       const n = MUSIK[src].length;
       if (n <= 1) return 0;
@@ -36,94 +80,52 @@
       let i; do { i = Math.floor(Math.random() * n); } while (i === kecuali);
       return i;
     },
-    audio() {
-      if (this.el) return this.el;
-      const a = this.el = new Audio();
-      a.preload = 'auto';
-      a.addEventListener('ended', () => this.berikut());
-      a.addEventListener('error', () => { if (this.playing) setTimeout(() => this.berikut(), 1500); });
-      setInterval(() => this.tick(), 80);
-      document.addEventListener('visibilitychange', () => {
-        if (!this.playing) return;
-        if (document.hidden) a.pause(); else a.play().catch(() => { });
-      });
-      return a;
-    },
-    tick() {   // smooth fades + celebration ducking
-      const a = this.el;
-      if (!a) return;
-      this.fade += Math.sign(this.fadeTo - this.fade) * Math.min(Math.abs(this.fadeTo - this.fade), 0.08);
-      if (this.fade <= 0 && this.nanti) { const f = this.nanti; this.nanti = null; f(); }
-      const target = this.vol * this.fade * (window.TN_DUCK ? 0.35 : 1);
-      a.volume = Math.max(0, Math.min(1, a.volume + (target - a.volume) * 0.35));
-    },
-    async putar(src, idx, crossfade = true) {
-      await this.muat();
+    async putar(src, idx) {
+      await muat();
       if (!MUSIK[src] || !MUSIK[src].length) return;
-      const a = this.audio();
-      const mulai = () => {
-        this.sumber = src; this.idx = idx; this.cur = MUSIK[src][idx];
-        a.src = this.cur.src;
-        this.fade = 0; this.fadeTo = 1;
-        if (!this.playing) return;
-        a.play().then(() => { this.terblokir = false; }).catch(() => { this.terblokir = true; });
-        this.umumkan();
-      };
-      if (crossfade && this.playing && !a.paused && this.fade > 0) { this.fadeTo = 0; this.nanti = mulai; } else mulai();
-    },
-    berikut() { const src = this.sumber || this.sumberUntuk(window.TN_SCENE); this.putar(src, this.pilihIdx(src, this.idx), false); },
-    sebelum() { const src = this.sumber || 'latar', n = MUSIK[src].length; if (n) this.putar(src, (this.idx - 1 + n) % n); },
-    gantiScene(scene) {   // called by the game when the scene changes
-      if (!this.playing) return;
-      const src = this.sumberUntuk(scene);
-      if (src !== this.sumber) this.putar(src, this.pilihIdx(src));
-    },
-    async mulai(scene) {
+      this.sumber = src; this.idx = idx; this.cur = MUSIK[src][idx];
       this.playing = true;
-      await this.muat();
-      const a = this.audio();
-      const src = this.sumberUntuk(scene || window.TN_SCENE);
-      if (this.cur && this.sumber === src) { this.fadeTo = 1; a.play().then(() => { this.terblokir = false; }).catch(() => { this.terblokir = true; }); this.umumkan(); }
-      else this.putar(src, this.pilihIdx(src), false);
+      this.p.ganti(this.cur.src, () => this.umumkan());
+      bgm.perbarui();
     },
-    henti() { this.playing = false; if (this.el) { this.el.pause(); } },
-    toggle(scene) {
-      if (this.playing) this.henti(); else this.mulai(scene);
-      this.ingin = this.playing; lsSet('tn_musik_on', this.playing ? '1' : '0');
-      return this.playing;
+    berikut() { const src = this.sumber === 'tema' ? 'radio' : (this.sumber || 'radio'); this.putar(src, this.pilihIdx(src, this.sumber === src ? this.idx : undefined)); },
+    sebelum() { const src = this.sumber || 'radio', n = MUSIK[src].length; if (n) this.putar(src, (this.idx - 1 + n) % n); },
+    async mulai() {
+      await muat();
+      if (this.cur) { this.playing = true; this.p.main(); this.umumkan(); bgm.perbarui(); }
+      else this.putar('radio', this.pilihIdx('radio'));
     },
-    setMode(m) {
-      this.mode = m; lsSet('tn_musik_mode', m);
-      if (this.playing) this.gantiScene(window.TN_SCENE);
-    },
+    henti() { this.playing = false; this.p.jeda(); bgm.perbarui(); },
+    toggle() { if (this.playing) this.henti(); else this.mulai(); return this.playing; },
     setAcak(v) { this.acak = v; lsSet('tn_musik_acak', v ? '1' : '0'); },
-    setVol(v) { this.vol = v; lsSet('tn_musik_vol', String(v)); },
-    pilihLagu(src, id) {   // manual pick: lock to that source so the next song continues from the same list
-      const i = MUSIK[src].findIndex(t => t.id === id);
-      if (i < 0) return;
-      if (src !== 'tema') this.setMode(src);
-      this.playing = true; this.ingin = true; lsSet('tn_musik_on', '1');
-      this.putar(src, i);
-    },
+    setVol(v) { this.p.setVol(v); },
+    pilihLagu(src, id) { const i = MUSIK[src].findIndex(t => t.id === id); if (i >= 0) this.putar(src, i); },
+    gantiScene() { bgm.perbarui(); },
     umumkan() {
       if (!this.cur) return;
       window.dispatchEvent(new CustomEvent('tn-musik', { detail: { judul: this.cur.judul, sumber: this.sumber } }));
       if ('mediaSession' in navigator && window.MediaMetadata) {
-        navigator.mediaSession.metadata = new MediaMetadata({ title: this.cur.judul, artist: this.cur.artis || 'Ukolabs', album: 'Terra Nova · ' + SUMBER_LABEL[this.sumber] });
+        navigator.mediaSession.metadata = new MediaMetadata({ title: this.cur.judul, artist: this.cur.artis || 'Ukolabs', album: 'Terra Granuma · Gaia Radio' });
         try { navigator.mediaSession.setActionHandler('nexttrack', () => this.berikut()); navigator.mediaSession.setActionHandler('previoustrack', () => this.sebelum()); } catch (e) { }
       }
     },
-    getTrack() { return this.cur ? { title: this.cur.judul } : { title: '—' }; },
   };
-  // autoplay fallback: browsers only allow sound after a user gesture, so honour the saved preference on the first tap
+  radio.p.a.addEventListener('ended', () => radio.berikut());
+  radio.p.a.addEventListener('error', () => { if (radio.playing) setTimeout(() => radio.berikut(), 1500); });
+  setInterval(() => { bgm.p.tick(1); radio.p.tick(1); }, 80);
+  document.addEventListener('visibilitychange', () => {
+    [[bgm.jalan, bgm.p], [radio.playing, radio.p]].forEach(([aktif, p]) => { if (!aktif) return; if (document.hidden) p.a.pause(); else p.a.play().catch(() => { }); });
+  });
+  // autoplay fallback: browsers only allow sound after a user gesture
   const pertamaKali = () => {
     window.removeEventListener('pointerdown', pertamaKali, true); window.removeEventListener('keydown', pertamaKali, true);
-    if (radio.ingin && !radio.playing) { radio.mulai(window.TN_SCENE); window.dispatchEvent(new CustomEvent('tn-musik-status')); }
-    else if (radio.playing && radio.terblokir && radio.el) radio.el.play().catch(() => { });
+    bgm.perbarui();
+    if (radio.playing && radio.p.terblokir) radio.p.main();
+    window.dispatchEvent(new CustomEvent('tn-musik-status'));
   };
   window.addEventListener('pointerdown', pertamaKali, true);
   window.addEventListener('keydown', pertamaKali, true);
-  radio.muat();
+  muat();
 
   // ---- Async data caches (on-demand, never preloaded at boot!)
   const catState = { kind: 'machine', cat: '', q: '', page: 1, active: false, data: null, loading: false };
@@ -160,6 +162,12 @@
     window.renderSheet && window.renderSheet();
   }
 
+  const admFb = { data: null, yakin: null };
+  async function loadAdminFeedback() {
+    const r = await fetch('/admin/feedback', { credentials: 'same-origin' });
+    admFb.data = r.ok ? await r.json() : { items: [], total: 0 };
+    window.renderSheet && window.renderSheet();
+  }
   async function loadFeedback() {
     const r = await fetch('/feedback', { credentials: 'same-origin' });
     fbState.data = await r.json();
@@ -179,7 +187,7 @@
     ctx.strokeStyle = '#e8c56e'; ctx.lineWidth = 10;
     ctx.strokeRect(36, 36, W - 72, H - 72);
     ctx.fillStyle = '#e8c56e'; ctx.font = 'bold 42px Georgia, serif'; ctx.textAlign = 'center';
-    ctx.fillText('TERRA NOVA · PERADABAN BUMI BARU', W / 2, 120);
+    ctx.fillText('TERRA GRANUMA · PERADABAN BUMI BARU', W / 2, 120);
     ctx.fillStyle = '#9be37f'; ctx.font = 'bold 26px system-ui';
     ctx.fillText('PROTOTYPE ACHIEVEMENT · LOCAL BUILD (UNVERIFIED)', W / 2, 168);
     ctx.fillStyle = '#ffffff'; ctx.font = 'bold 64px Georgia, serif';
@@ -193,7 +201,7 @@
     ctx.fillStyle = '#9fb6a6'; ctx.font = '22px system-ui';
     ctx.fillText(`Tanggal: ${new Date().toISOString().slice(0, 10)} · Chapter I: The Calling of Gaia · teranova.id`, W / 2, H - 80);
     const a = document.createElement('a');
-    a.download = `terranova-card-${sizeKey}-${Date.now()}.png`;
+    a.download = `terragranuma-card-${sizeKey}-${Date.now()}.png`;
     a.href = c.toDataURL('image/png');
     a.click();
   }
@@ -229,7 +237,7 @@
             <small>Listrik dari sampah terpakai: <b>${(en.waste_origin_used_wh / 1000).toFixed(2)} kWh</b></small>
             <small>Terbarukan terpakai: <b>${(en.renewable_used_wh / 1000).toFixed(2)} kWh</b></small>
             <small>Target: 1 kWh untuk tier Ascendant · 10 kWh untuk Archon &amp; God</small>
-            <button class="act hint" data-a="audit_energi"><b>✓ Cek Catatan Listrik</b><small>Syarat tier Ascendant &amp; God · sudah dicek ${st.audit_energi || 0}×</small></button>
+            <button class="act hint" data-a="audit_energi"><b>✓ Cek Catatan Listrik</b><small>Sudah dicek ${st.audit_energi || 0}×</small></button>
           </div>
         </div>`;
     }
@@ -297,34 +305,27 @@
     }
 
     if (mode === 'radio') {
-      radio.muat().then(() => { if (!MUSIK.radio.length) return; const sh = document.querySelector('[data-radio-list]'); if (sh && sh.dataset.radioList === '0') window.renderSheet && window.renderSheet(); });
+      muat().then(() => { const sh = document.querySelector('[data-radio-list]'); if (MUSIK.radio.length && sh && sh.dataset.radioList === '0') window.renderSheet && window.renderSheet(); });
       const c = radio.cur, on = radio.playing;
       const daftar = src => MUSIK[src].map(t => {
         const aktif = c && radio.sumber === src && c.id === t.id;
-        return `<button type="button" class="act ${aktif ? 'hint' : ''}" data-radio="lagu" data-src="${src}" data-val="${esc(t.id)}"><b>${aktif && on ? '🔊' : src === 'radio' ? '🎤' : src === 'tema' ? '⭐' : '🎻'} ${esc(t.judul)}</b><small>${esc(t.artis || 'Ukolabs')} · ${fmtDur(t.durasi || 0)}</small></button>`;
+        return `<button type="button" class="act ${aktif ? 'hint' : ''}" data-radio="lagu" data-src="${src}" data-val="${esc(t.id)}"><b>${aktif && on ? '🔊' : src === 'tema' ? '⭐' : '🎤'} ${esc(t.judul)}</b><small>${esc(t.artis || 'Ukolabs')} · ${fmtDur(t.durasi || 0)}</small></button>`;
       }).join('');
-      const modeBtn = (m, lbl, ket) => `<button type="button" class="${radio.mode === m ? 'hint' : ''}" data-radio="mode" data-val="${m}" title="${ket}">${radio.mode === m ? '✓ ' : ''}${lbl}</button>`;
       return `<div class="sh-head">${back}<h3>📻 Gaia Radio</h3>${closeBtn}</div>
         <div class="card-box" data-radio-list="${MUSIK.radio.length ? 1 : 0}" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
           <div style="font-size:34px">${on ? '🎶' : '📻'}</div>
-          <div style="flex:1;min-width:160px"><small>${on && c ? SUMBER_LABEL[radio.sumber] : 'Radio mati'}</small><br><b>${on && c ? esc(c.judul) : 'Tekan ▶ untuk memutar'}</b>${on && radio.terblokir ? '<br><small>Ketuk layar sekali agar suara diizinkan browser.</small>' : ''}</div>
+          <div style="flex:1;min-width:160px"><small>${on && c ? 'Sedang diputar' : 'Radio mati · musik latar tetap berjalan'}</small><br><b>${on && c ? esc(c.judul) : 'Tekan ▶ untuk memutar radio'}</b>${on && radio.terblokir ? '<br><small>Ketuk layar sekali agar suara diizinkan browser.</small>' : ''}</div>
           <div style="display:grid;grid-template-columns:1fr 2fr 1fr;gap:6px;width:100%">
             <button type="button" data-radio="prev" aria-label="Lagu sebelumnya" ${c ? '' : 'disabled'}>⏮</button>
-            <button type="button" data-radio="toggle" aria-label="${on ? 'Jeda' : 'Putar'}">${on ? '⏸ Jeda' : '▶ Putar'}</button>
+            <button type="button" data-radio="toggle">${on ? '⏹ Stop Radio' : '▶ Putar Radio'}</button>
             <button type="button" data-radio="next" aria-label="Lagu berikutnya">⏭</button>
           </div>
         </div>
-        <div class="menu-row">
-          ${modeBtn('auto', '🗺️ Ikuti Tempat', 'Lahan: musik latar · Pasar: lagu radio')}
-          ${modeBtn('latar', '🎻 Musik Latar', 'Instrumental tenang di mana saja')}
-          ${modeBtn('radio', '📻 Lagu Radio', 'Lagu bervokal di mana saja')}
-          <button type="button" data-radio="acak">${radio.acak ? '🔀 Acak' : '🔁 Berurutan'}</button>
-        </div>
-        <label class="sh-note" style="display:flex;align-items:center;gap:8px">🔉 Volume <input type="range" id="radioVol" min="0" max="1" step="0.05" value="${radio.vol}" style="flex:1"> 🔊</label>
-        <h4 class="sh-sub">⭐ Lagu Tema</h4><div class="grid">${daftar('tema')}</div>
-        <h4 class="sh-sub">📻 Lagu Radio (${MUSIK.radio.length})</h4><div class="grid">${daftar('radio') || '<p class="sh-note">Memuat daftar lagu…</p>'}</div>
-        <h4 class="sh-sub">🎻 Musik Latar (${MUSIK.latar.length})</h4><div class="grid">${daftar('latar')}</div>
-        <p class="sh-note">Semua lagu karya Ukolabs untuk Terra Nova. Di mode “Ikuti Tempat”, musik berganti halus saat kamu pindah dari Lahan ke Pasar.</p>`;
+        <div class="menu-row"><button type="button" data-radio="acak">${radio.acak ? '🔀 Urutan: Acak' : '🔁 Urutan: Berurutan'}</button></div>
+        <label class="sh-note" style="display:flex;align-items:center;gap:8px">🔉 Volume radio <input type="range" id="radioVol" min="0" max="1" step="0.05" value="${radio.vol}" style="flex:1"> 🔊</label>
+        ${MUSIK.tema.length ? `<h4 class="sh-sub">⭐ Lagu Tema</h4><div class="grid">${daftar('tema')}</div>` : ''}
+        <h4 class="sh-sub">🎤 Lagu Radio (${MUSIK.radio.length})</h4><div class="grid">${daftar('radio') || '<p class="sh-note">Memuat daftar lagu…</p>'}</div>
+        <p class="sh-note">Semua lagu karya Ukolabs untuk Terra Granuma. Musik latar mengikuti tempat (Lahan &amp; Pasar) dan bisa dimatikan dengan tombol 🎵; saat radio diputar, musik latar berhenti sebentar.</p>`;
     }
 
     if (mode === 'jurnal') {
@@ -341,14 +342,112 @@
         ${j.length ? j.map(it => `<div class="card-box" style="margin-bottom:6px"><b>${esc(it.title)}</b><small>${esc(it.subtitle)}</small></div>`).join('') : '<p class="sh-note">Belum ada tonggak tercatat. Selesaikan misi GT01 atau PR01!</p>'}`;
     }
 
-    if (mode === 'knowledge') {
-      return `<div class="sh-head">${back}<h3>🎓 Knowledge Center</h3>${closeBtn}</div>
-        <div class="grid">
-          <div class="card-box"><b>Tidak Ada Sampah yang Hilang</b><small>Sumber: Prinsip Pengelolaan Sampah &amp; Simulasi TERRA NOVA (2026). Tidak ada sampah yang hilang; semua menjadi produk olahan, uap/air terkendali, residu, B3 berizin, atau backlog TPA.</small></div>
-          <div class="card-box"><b>Jalur Rumah Tangga vs Industri</b><small>Prinsip Constitution v2.0: Tier God dapat dicapai tanpa pabrik besar dan tanpa top-up uang nyata. Kompos, biogas mikro, panel surya, dan akses mitra setara dengan pabrik industri.</small></div>
-          <div class="card-box"><b>Keamanan Limbah B3</b><small>Baterai bekas, limbah medis, dan elektronik rusak tidak boleh dicampur ke gerobak atau pengolahan umum — wajib diserahkan melalui jalur pengolah berizin.</small></div>
-          <div class="card-box"><b>Ekonomi Realistis (1 GC ≈ Rp1)</b><small>Angka 1 GC ≈ Rp1 adalah skala edukasi simulasi, bukan konversi uang tunai atau penawaran harga pasar nyata.</small></div>
+    if (mode === 'knowledge') {   // Evaluasi setelah deploy 4 #5: practical tutorials (B3 kept)
+      const bab = (ik, judul, ringkas, isi, buka) => `<details class="card-box tut" ${buka ? 'open' : ''}><summary><b>${ik} ${judul}</b><small>${ringkas}</small></summary>${isi}</details>`;
+      const langkah = arr => `<ol class="tut-ol">${arr.map(x => `<li>${x}</li>`).join('')}</ol>`;
+      const poin = arr => `<ul class="tut-ul">${arr.map(x => `<li>${x}</li>`).join('')}</ul>`;
+      const game = t => `<p class="tut-game">🎮 <b>Di Terra Granuma:</b> ${t}</p>`;
+      return `<div class="sh-head">${back}<h3>🎓 Pusat Pengetahuan</h3>${closeBtn}</div>
+        <p class="sh-note">Panduan praktis mengolah sampah di rumah. Ketuk judul untuk membuka. Prinsip dasarnya: <b>kurangi → pakai ulang → pilah → olah</b>, dan tidak ada sampah yang benar-benar hilang.</p>
+        <div class="grid tut-grid">
+        ${bab('🌱', 'Membuat Kompos yang Baik', 'Sisa dapur & daun → pupuk dalam 4–8 minggu', `
+          <h5>Bahan</h5>
+          ${poin(['<b>Hijau (kaya nitrogen):</b> sisa sayur & buah, ampas kopi/teh, potongan rumput segar.',
+                  '<b>Cokelat (kaya karbon):</b> daun kering, ranting kecil, serbuk gergaji, kardus/kertas tanpa tinta mengilap.',
+                  'Perbandingan kira-kira <b>1 bagian hijau : 2–3 bagian cokelat</b> (volume). Terlalu banyak hijau = bau busuk; terlalu banyak cokelat = lama matang.'])}
+          <h5>Langkah</h5>
+          ${langkah(['Siapkan wadah berlubang (komposter, keranjang Takakura, ember bolong, atau lubang tanah) di tempat teduh.',
+                     'Cacah bahan sekecil 2–5 cm agar cepat terurai.',
+                     'Susun berlapis: cokelat di dasar, lalu hijau, lalu tutup lagi dengan cokelat. Tambahkan segenggam tanah atau kompos lama sebagai “starter” mikroba.',
+                     'Jaga kelembapan seperti spons diperas: digenggam terasa basah tapi tidak menetes (sekitar 40–60%).',
+                     'Aduk/balik tumpukan seminggu sekali agar mendapat udara. Tumpukan yang sehat terasa hangat (50–65 °C) di minggu-minggu awal.',
+                     'Kompos matang dalam 4–8 minggu: warnanya cokelat kehitaman, gembur, berbau seperti tanah hutan, dan tidak panas lagi. Ayak sebelum dipakai.'])}
+          <h5>Jangan dimasukkan</h5>
+          ${poin(['Daging, tulang, ikan, susu dan minyak (mengundang tikus & bau).', 'Kotoran hewan peliharaan, tanaman berpenyakit, plastik “biodegradable” yang tidak jelas.'])}
+          <h5>Masalah umum</h5>
+          ${poin(['<b>Bau busuk/basah</b> → tambah bahan cokelat dan aduk.', '<b>Kering & tidak terurai</b> → percikkan air, tambah bahan hijau.', '<b>Banyak lalat</b> → tutup sisa dapur dengan lapisan daun/tanah.'])}
+          <p class="tut-alt">Alternatif: <b>maggot BSF</b> (larva lalat tentara hitam) mengurai sisa makanan sangat cepat dan larvanya jadi pakan ternak; <b>biopori</b> untuk halaman sempit.</p>
+          ${game('2 kg organik → 1 kg kompos + 0,9 kg uap/air + 0,1 kg residu. Kompos dipakai di Kebun agar tanaman cepat tumbuh, atau dijual.')}`, true)}
+        ${bab('♻️', 'Mengolah Plastik dengan Benar', 'Kenali jenis, bersihkan, setor, jangan dibakar', `
+          <h5>Kenali kode segitiga di kemasan</h5>
+          <table class="tbl tut-tbl"><tr><th>Kode</th><th>Jenis</th><th>Contoh</th><th>Daur ulang</th></tr>
+            <tr><td>1</td><td>PET</td><td>Botol air mineral</td><td>✅ Mudah</td></tr>
+            <tr><td>2</td><td>HDPE</td><td>Botol sampo, galon tutup</td><td>✅ Mudah</td></tr>
+            <tr><td>3</td><td>PVC</td><td>Pipa, kabel</td><td>⚠️ Sulit</td></tr>
+            <tr><td>4</td><td>LDPE</td><td>Kantong kresek, plastik wrap</td><td>🟡 Terbatas</td></tr>
+            <tr><td>5</td><td>PP</td><td>Gelas plastik, wadah makanan, tutup botol</td><td>✅ Mudah</td></tr>
+            <tr><td>6</td><td>PS</td><td>Styrofoam, sendok plastik</td><td>⚠️ Sulit</td></tr>
+            <tr><td>7</td><td>Lainnya</td><td>Saset berlapis (multilayer)</td><td>❌ Sangat sulit</td></tr></table>
+          <h5>Langkah di rumah</h5>
+          ${langkah(['Kurangi dulu: bawa tas belanja, botol minum, dan wadah sendiri.',
+                     'Kosongkan dan bilas sisa isi; keringkan agar tidak berjamur.',
+                     'Lepas tutup dan label jika berbeda jenis, lalu pipihkan botol agar hemat tempat.',
+                     'Kumpulkan per jenis (PET, HDPE, PP, kresek) lalu setor ke bank sampah atau pengepul.',
+                     'Plastik saset/multilayer: kumpulkan terpisah untuk program khusus atau ecobrick (ecobrick hanya penyimpanan, bukan solusi akhir).'])}
+          <h5>Cara industri kecil mengolahnya</h5>
+          ${poin(['Dicacah → dicuci → dikeringkan → dilelehkan menjadi <b>pelet</b> bahan baku baru.', 'Atau dipres panas menjadi papan, pot, dan barang pakai lain.'])}
+          <p class="tut-warn">🔥 <b>Jangan membakar plastik.</b> Asapnya mengandung dioksin dan partikel berbahaya bagi paru-paru.</p>
+          ${game('1 kg plastik terpilah → pelet plastik atau pot daur ulang (850 g, sisanya uap terkendali & residu). Pencacah menaikkan hasilnya.')}`)}
+        ${bab('📄', 'Kertas & Kardus', 'Kering dan bersih bernilai jual', `
+          ${langkah(['Pisahkan kertas yang kering dan bersih: HVS, koran, majalah, kardus.', 'Lipat atau pipihkan kardus, lepas selotip sebisanya.', 'Kertas berminyak/basah (bungkus gorengan, tisu) masukkan ke kompos, bukan daur ulang.', 'Struk belanja (kertas termal) dan kertas berlapis plastik/foil masuk residu.'])}
+          ${game('Kertas terpilah dijual ke Pasar atau dipajang di lapak Alun-alun.')}`)}
+        ${bab('🥫', 'Logam & Kaca', 'Bisa didaur ulang berulang-ulang', `
+          ${langkah(['Bilas kaleng minuman/makanan, lalu pipihkan.', 'Aluminium (kaleng minuman) bernilai paling tinggi: kumpulkan terpisah.', 'Botol & toples kaca: lepas tutup, bilas. Kaca pecah dibungkus koran tebal dan diberi tulisan “KACA PECAH”.', 'Setor ke bank sampah atau pengepul logam/kaca.'])}`)}
+        ${bab('🔥', 'Biogas dari Sampah Organik', 'Gas untuk memasak & listrik', `
+          ${poin(['Sisa makanan dan kotoran ternak dimasukkan ke <b>digester</b> tertutup (tanpa udara).', 'Bakteri menghasilkan gas metana yang bisa dipakai memasak atau menyalakan genset.', 'Ampas (slurry) keluaran digester adalah pupuk cair yang baik.', 'Pastikan pipa tidak bocor dan jauhkan dari api terbuka.'])}
+          ${game('Olah organik menjadi biogas di Pusat Energi, lalu nyalakan genset untuk listrik dari sampah.')}`)}
+        ${bab('🧺', 'Sampah Lainnya', 'Minyak jelantah, tekstil, residu', `
+          ${poin(['<b>Minyak jelantah:</b> jangan dibuang ke saluran air. Saring, simpan di botol, setor ke pengumpul (diolah menjadi biodiesel atau sabun).',
+                  '<b>Pakaian & kain:</b> donasikan yang masih layak; sisanya jadi lap, perca, atau isian bantal.',
+                  '<b>Residu</b> (popok, pembalut, saset kotor, puntung rokok): kurangi pemakaiannya, kemas rapat, buang ke tempat sampah residu agar ditangani pengolahan berizin.',
+                  '<b>Barang besar</b> (kasur, furnitur): perbaiki, jual bekas, atau serahkan ke pengolah daur ulang.'])}`)}
+        ${bab('☣️', 'Penanganan Limbah B3', 'Wajib lewat pengolah berizin', `
+          ${poin(['Contoh B3 rumah tangga: <b>baterai bekas, lampu neon/TL, elektronik rusak, obat kedaluwarsa, kaleng aerosol, wadah pestisida & cairan pembersih keras</b>, serta limbah medis seperti jarum suntik.',
+                  'Jangan dicampur ke gerobak atau pengolahan umum, jangan dibakar, jangan dikubur, jangan dibuang ke saluran air.',
+                  'Simpan dalam wadah tertutup dan berlabel, jauh dari jangkauan anak-anak, di tempat kering.',
+                  'Serahkan ke dropbox/pengumpul B3 resmi atau fasilitas pengolah limbah B3 berizin.'])}
+          ${game('Fraksi B3 hasil pilah disimpan terpisah. Setelah terkumpul minimal 10 kg, petugas B3 berizin datang menjemputnya. Seluruh B3 harus diserahkan untuk syarat tier God.')}`)}
+        ${bab('📚', 'Kamus Istilah & Singkatan', 'Arti BHI, DRES, B3, GC, GT01 dan singkatan lain di game', `
+          <input type="search" id="kmsGame" class="kms-cari-g" placeholder="🔎 Cari istilah, misalnya: listrik, BHI…" autocomplete="off" aria-label="Cari istilah">
+          ${(window.TN_ISTILAH || []).map(g => `<div class="kms-gg"><h5>${g.ik} ${g.judul}</h5>${g.isi.map(x =>
+            `<div class="kms-ig" data-cari="${esc((x.k + ' ' + x.p + ' ' + x.a).toLowerCase())}"><b>${esc(x.k)}</b> <i>${esc(x.p)}</i><br><small>${esc(x.a)}</small></div>`).join('')}</div>`).join('')}
+          <p class="sh-note" id="kmsGameKosong" hidden>Istilah tidak ditemukan.</p>`)}
+        ${bab('🌍', 'Prinsip Terra Granuma', 'Tidak ada sampah yang hilang', `
+          ${poin(['Semua sampah berakhir menjadi produk olahan, uap/air terkendali, residu, B3 berizin, atau tumpukan TPA. Catatan gudang selalu cocok.',
+                  'Tier God bisa dicapai lewat jalur rumah tangga (kompos, biogas mikro, surya) tanpa pabrik besar dan tanpa top-up.',
+                  'Angka 1 GC ≈ Rp1 hanya skala edukasi simulasi, bukan uang tunai.'])}`)}
         </div>`;
+    }
+
+    if (mode === 'karma') {   // Evaluasi setelah deploy 4 #3: what Karma is and how to keep it low
+      const k = Number(s.karma || 0), src = meta.karma_sumber || [];
+      const lv = k < 10 ? ['🌿', 'Bersih', '#5aa04a'] : k < 25 ? ['🍃', 'Ringan', '#9ac43a'] : k < 50 ? ['⚠️', 'Waspada', '#e0b030'] : k < 75 ? ['🔶', 'Berat', '#e07a30'] : ['🔴', 'Kritis', '#d9443a'];
+      const tr = (meta.karma_turun || {});
+      return `<div class="sh-head">${back}<h3>☯️ Karma Bumi</h3>${closeBtn}</div>
+        <div class="card-box" style="display:flex;align-items:center;gap:14px">
+          <div style="font-size:40px">${lv[0]}</div>
+          <div style="flex:1"><b style="font-size:22px">${k.toLocaleString('id-ID')}% · ${lv[1]}</b>
+            <div class="kbar"><i style="width:${Math.min(100, k)}%;background:${lv[2]}"></i><span style="left:25%"></span><span style="left:50%"></span><span style="left:75%"></span></div>
+            <small>Makin <b>rendah</b> makin baik. Syarat tier God: karma ≤ 25%.</small></div>
+        </div>
+        <p class="sh-note"><b>Apa itu karma?</b> Karma adalah beban yang kamu tinggalkan pada Bumi: sampah yang dibiarkan bocor ke alam. Karma mulai dari 0% dan <b>hanya naik saat kamu sedang bermain</b>; tidak bertambah ketika kamu offline.</p>
+        <h4 class="sh-sub">📈 Yang sedang menaikkan karma</h4>
+        ${src.length ? `<div class="grid">${src.map(x => `<div class="card-box"><b>${esc(x.teks)}</b><small>+${String(x.per_jam).replace('.', ',')}% per jam bermain</small></div>`).join('')}</div>` : '<p class="sh-note">✅ Tidak ada. Lahan dan sungaimu terjaga, karma tidak bertambah.</p>'}
+        <h4 class="sh-sub">⬆️ Karma naik bila…</h4>
+        <div class="grid">
+          <div class="card-box"><b>🌊 Banjir</b><small>Sampah di hilir sungai mencapai ${meta.banjir_ambang || 4} tumpukan: +6% per jam.</small></div>
+          <div class="card-box"><b>🗑️ Sampah tersangkut di hilir</b><small>+0,8% per jam untuk setiap tumpukan di ujung kanan sungai.</small></div>
+          <div class="card-box"><b>🍂 Lahan kotor</b><small>Lebih dari 10 sampah berserakan di sekitar lahan: +0,3% per jam untuk setiap sampah di atas batas itu.</small></div>
+        </div>
+        <h4 class="sh-sub">⬇️ Cara menurunkan karma</h4>
+        <div class="grid">
+          <div class="card-box"><b>Angkat sampah di hilir sungai</b><small>−0,3% per tumpukan</small></div>
+          <div class="card-box"><b>Amankan sampah terapung di sungai</b><small>−0,1% per sampah</small></div>
+          <div class="card-box"><b>Pungut sampah & pilah</b><small>−0,05% setiap kali</small></div>
+          <div class="card-box"><b>Olah menjadi kompos, pelet, atau pot</b><small>−0,1% setiap batch</small></div>
+          <div class="card-box"><b>Serahkan limbah B3 ke petugas berizin</b><small>−1% setiap penjemputan</small></div>
+        </div>
+        <p class="sh-note">💡 Peringatan muncul saat karma mencapai 50% dan 75%. Karma tidak bisa dihapus dengan membeli Gaia Coin; hanya kerja nyata yang menurunkannya.</p>`;
     }
 
     if (mode === 'leaderboard') {
@@ -371,7 +470,7 @@
 
     if (mode === 'dukung') {
       const u = meta.support_urls || {};
-      return `<div class="sh-head">${back}<h3>💚 Dukung TERRA NOVA</h3>${closeBtn}</div>
+      return `<div class="sh-head">${back}<h3>💚 Dukung TERRA GRANUMA</h3>${closeBtn}</div>
         <p class="sh-note">Dukungan bersifat sukarela dan <b>tidak pernah</b> memberi keuntungan gameplay, GC, XP, atau status God/Chosen.</p>
         <div class="grid">
           <div class="card-box"><b>Apresiasi / Donasi</b><small>Tautan resmi pemilik belum diisi (aman, tanpa transaksi di dalam game).</small>
@@ -389,8 +488,14 @@
         return `<div class="sh-head">${back}<h3>🛠️ Admin Config</h3>${closeBtn}</div>
           <div class="lock-box"><b>🔒 Khusus akun pemilik</b><p>Pengaturan global (modal awal, pengali harga, tautan) hanya bisa diubah oleh akun admin.</p></div>`;
       }
-      return `<div class="sh-head">${back}<h3>🛠️ Admin Config Lokal (v${c.version || 1})</h3>${closeBtn}</div>
-        <p class="sh-note">Hanya untuk review lokal loopback. Setiap perubahan tercatat di <code>admin_audit</code> dan dapat di-rollback.</p>
+      if (d && d.is_admin && !admFb.data) loadAdminFeedback();
+      const fb = (admFb.data && admFb.data.items) || [];
+      const tgl = t => new Date(t * 1000).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      const kotakMasukan = `<h4 class="sh-sub">💬 Kotak Masukan Pemain (${admFb.data ? admFb.data.total : '…'})</h4>
+        ${fb.length ? `<div class="grid">${fb.map(x => `<div class="card-box"><b>[${esc(x.category)}] ${'★'.repeat(x.rating || 0)}</b><small>${esc(x.username)} · ${tgl(x.created_at)}</small><p style="margin:0;white-space:pre-wrap">${esc(x.message)}</p>
+          <button type="button" class="act ${admFb.yakin === x.id ? 'warn' : ''}" data-fbhapus="${x.id}">${admFb.yakin === x.id ? '⚠️ Yakin hapus? Ketuk lagi' : '🗑️ Hapus'}</button></div>`).join('')}</div>` : '<p class="sh-note">Belum ada masukan.</p>'}`;
+      return `<div class="sh-head">${back}<h3>🛠️ Admin (Config v${c.version || 1})</h3>${closeBtn}</div>
+        <p class="sh-note">Setiap perubahan config dan penghapusan masukan tercatat di audit log; config dapat di-rollback.</p>
         <div class="grid">
           <div class="card-box"><b>Modal Awal (GC)</b><input id="admStarter" type="number" value="${c.starter_gc || 1000000}" style="background:#0b1d14;border:1px solid #4d7a5c;border-radius:8px;padding:6px">
             <small>1.000.000 uji utama · 100.000 stress test</small></div>
@@ -402,6 +507,7 @@
           <button type="button" id="admStress">🧪 Reset Akun ke Stress Test 100k GC</button>
           ${c.version > 1 ? `<button type="button" id="admRollback" data-ver="${c.version - 1}">↩️ Rollback ke v${c.version - 1}</button>` : ''}
         </div>
+        ${kotakMasukan}
         ${d && d.audit ? `<h4 class="sh-sub">Audit Log Terbaru</h4>${d.audit.slice(0, 5).map(a => `<small style="display:block;color:var(--muted)">v${a.version} · ${esc(a.actor)} — ${esc(a.reason)}</small>`).join('')}` : ''}`;
     }
 
@@ -411,8 +517,8 @@
       return `<div class="sh-head">${back}<h3>💬 Masukan &amp; Laporan Bug</h3>${closeBtn}</div>
         <div class="card-box">
           <select id="fbCat" style="background:#0b1d14;border:1px solid #4d7a5c;border-radius:8px;padding:6px"><option value="bug">Laporan Bug</option><option value="saran">Saran Gameplay</option><option value="ekonomi">Kalibrasi Ekonomi</option><option value="edukasi">Koreksi Fakta Edukasi</option></select>
-          <textarea id="fbMsg" rows="3" placeholder="Tulis masukan Anda di sini (tersimpan lokal di SQLite)…" style="width:100%;background:#0b1d14;color:#fff;border:1px solid #4d7a5c;border-radius:8px;padding:8px"></textarea>
-          <button type="button" id="fbSend" class="act">Kirim Masukan Lokal</button>
+          <textarea id="fbMsg" rows="3" placeholder="Tulis masukanmu di sini…" maxlength="1000" style="width:100%;background:#0b1d14;color:#fff;border:1px solid #4d7a5c;border-radius:8px;padding:8px"></textarea>
+          <button type="button" id="fbSend" class="act">📨 Kirim Masukan</button>
         </div>
         ${items.length ? `<h4 class="sh-sub">Riwayat Masukan (${items.length})</h4>${items.slice(0, 5).map(x => `<small style="display:block;margin-bottom:4px">[${esc(x.category)}] ${esc(x.message)}</small>`).join('')}` : ''}`;
     }
@@ -442,15 +548,23 @@
     if (b.id === 'catNext') { catState.page++; loadCatalog(); return; }
     if (b.dataset.radio) {
       const r = b.dataset.radio;
-      if (r === 'toggle') radio.toggle(window.TN_SCENE);
-      if (r === 'mode') radio.setMode(b.dataset.val);
+      if (r === 'toggle') radio.toggle();
       if (r === 'acak') radio.setAcak(!radio.acak);
       if (r === 'lagu') radio.pilihLagu(b.dataset.src, b.dataset.val);
-      if (r === 'next') { if (radio.playing) radio.berikut(); else radio.mulai(window.TN_SCENE); radio.playing = true; }
+      if (r === 'next') radio.berikut();
       if (r === 'prev') radio.sebelum();
       window.dispatchEvent(new CustomEvent('tn-musik-status'));
       window.renderSheet && window.renderSheet();
       return;
+    }
+    if (b.dataset.fbhapus) {   // two taps: first arms, second deletes
+      const id = Number(b.dataset.fbhapus);
+      if (admFb.yakin !== id) { admFb.yakin = id; window.renderSheet && window.renderSheet(); return; }
+      admFb.yakin = null;
+      const res = await fetch('/admin/feedback/hapus', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ id }) });
+      const j = await res.json().catch(() => ({}));
+      const st = document.getElementById('status'); if (st) st.textContent = j.pesan || (res.ok ? 'Masukan dihapus.' : 'Gagal menghapus.');
+      loadAdminFeedback(); return;
     }
     if (b.dataset.card && window.TN_STATE) { exportCardPNG(window.TN_STATE, b.dataset.card); return; }
     if (b.id === 'admSave') {
@@ -486,5 +600,5 @@
     }
   });
 
-  window.TN_FF = { esc, fmtGC, fmtKg, radio, renderFFSheet, loadCatalog, loadLeaderboard, loadAdmin, loadFeedback, exportCardPNG };
+  window.TN_FF = { esc, fmtGC, fmtKg, radio, bgm, renderFFSheet, loadCatalog, loadLeaderboard, loadAdmin, loadFeedback, exportCardPNG };
 })();

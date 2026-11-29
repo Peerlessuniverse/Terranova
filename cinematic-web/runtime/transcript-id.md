@@ -1,4 +1,4 @@
-# TERRA NOVA - Opening Cinematic (transkrip)
+# TERRA GRANUMA - Opening Cinematic (transkrip)
 
 - **Narator** (0.4s): Sejak awal, Bumi memiliki siklusnya sendiri.
 - **Narator** (4.4s): Setiap air yang mengalir, setiap daun yang gugur, memiliki tempat dalam perjalanan kehidupan.

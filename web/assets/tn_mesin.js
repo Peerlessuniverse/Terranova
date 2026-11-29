@@ -1,4 +1,4 @@
-/* TERRA NOVA · gambar alat/mesin isometrik prosedural (Evaluasi 3 #6).
+/* TERRA GRANUMA · gambar alat/mesin isometrik prosedural (Evaluasi 3 #6).
    307 item katalog dipetakan ke ±20 bentuk dasar lewat nama & kategori, digambar dengan canvas (tanpa aset tambahan).
    API: TN_MESIN.jenis(nama, kategori) -> {key, pal}, TN_MESIN.gambar(g, jenis, x, y, r, t), TN_MESIN.ikon(nama, kategori) -> dataURL */
 (function () {

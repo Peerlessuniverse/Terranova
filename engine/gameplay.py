@@ -1,4 +1,4 @@
-"""TERRA NOVA — Feature Freeze v1.0 Gameplay Engine (Realistic_v1 + GT01-09 + PR01-10 + TR01-05 + 15 Crops + Vitality + WtE/DRES + River Spawn).
+"""TERRA GRANUMA — Feature Freeze v1.0 Gameplay Engine (Realistic_v1 + GT01-09 + PR01-10 + TR01-05 + 15 Crops + Vitality + WtE/DRES + River Spawn).
 Server-authoritative, integer grams / GC / Wh, Lazy Tick (cap 8h), deterministic slot spawns.
 """
 import hashlib
@@ -30,10 +30,17 @@ MESIN_TIDAK_DIPASANG = {"MCH-002"}
 FRAKSI = ("organik", "plastik", "kertas", "logam_kaca", "residu", "B3")
 KOTA_SAH = ("Bandung", "Jakarta", "Surabaya", "Yogyakarta", "Semarang", "Medan", "Makassar", "Kota lainnya")
 # Setting karakter (Evaluasi 4): dipilih sekali sebelum prolog; warna diterapkan ke sprite di klien (web/assets/tn_avatar.js)
+# Evaluasi setelah deploy 1: 12 warna untuk jaket, kaos, sepatu, rambut + 5 warna kulit. Urutan pertama = warna asli sprite.
 AVATAR_ALLOW = {
-    "baju": ("hijau", "biru", "merah", "kuning", "ungu", "coklat"),
-    "rambut": ("coklat", "hitam", "pirang", "merah"),
+    "baju": ("hijau", "biru", "merah", "kuning", "ungu", "coklat", "oranye", "toska", "merah_muda", "navy", "abu", "hitam"),
+    "kaos": ("krem", "putih", "hitam", "abu", "merah", "biru", "kuning", "hijau", "ungu", "oranye", "merah_muda", "toska"),
+    "sepatu": ("coklat", "hitam", "putih", "abu", "merah", "biru", "navy", "hijau", "kuning", "oranye", "ungu", "merah_muda"),
+    "rambut": ("coklat", "hitam", "pirang", "merah", "coklat_muda", "abu", "putih", "biru", "ungu", "hijau", "merah_muda", "oranye"),
+    "kulit": ("kuning_langsat", "terang", "sawo_matang", "coklat", "gelap"),
 }
+
+# Papan nama lahan di samping gapura: pemain memilih lambang (tanpa unggah gambar bebas di beta publik)
+LAMBANG_PAPAN = ("daun", "daur_ulang", "matahari", "bumi", "pohon", "bunga", "tetes_air", "angin", "petir", "burung", "ikan", "hati")
 
 # Realistic_v1 Transport Nodes (Addendum 11 §4)
 NODE_TEMPLATE = {
@@ -127,6 +134,9 @@ JENIS_SAMPAH = {
     "buah": ("organik_g", 300, 700),
     "kemasan": ("campuran_g", 150, 400),
 }
+# composition of mixed waste (percent by mass) — used when splitting AND shown to the player in the pickup popup
+KOMPOSISI_KANTONG = {"organik": 50, "plastik": 18, "kertas": 10, "logam_kaca": 7, "residu": 14, "B3": 1}
+KOMPOSISI_KEMASAN = {"organik": 20, "plastik": 50, "kertas": 10, "logam_kaca": 10, "residu": 10, "B3": 0}
 JENIS_UMUM = ("botol", "kaleng", "kardus", "organik", "kaca", "kantong", "baterai", "sterofoam")
 JENIS_SUNGAI = ("botol", "kaleng", "kemasan", "organik")  # NO hazardous/sharp B3 for hand pickup!
 LABEL_SAMPAH = {
@@ -135,7 +145,7 @@ LABEL_SAMPAH = {
     "sterofoam": "Sterofoam", "daun": "Daun kering", "ranting": "Ranting patah", "dahan": "Dahan patah",
     "buah": "Buah busuk", "kemasan": "Kemasan campur terapung",
 }
-TITIK_DALAM = [(700, 480), (780, 520), (880, 475), (925, 425), (895, 372), (665, 522), (1000, 505), (860, 548), (940, 482)]
+TITIK_DALAM = [(520, 470), (735, 445), (880, 475), (925, 425), (895, 372), (560, 430), (1000, 505), (860, 548), (940, 482)]
 TITIK_LUAR = [
     (300, 250), (480, 170), (620, 120), (1150, 110), (1300, 230), (200, 150), (1440, 330),
     (150, 470), (260, 420), (120, 560), (300, 540), (1620, 330), (1380, 620),
@@ -152,6 +162,8 @@ SAMPAH_SLOT_DETIK, SAMPAH_MAKS_LUAR = 90, 16
 POHON_SLOT_DETIK, POHON_MAKS = 60, 6
 JALAN_SLOT_DETIK, JALAN_MAKS = 40, 5
 SUNGAI_SLOT_DETIK, SUNGAI_MAKS, SUNGAI_LINTAS_DETIK = 75, 4, 90
+# Evaluasi setelah deploy 1 #6: missed river trash piles up downstream (visible); from BANJIR_AMBANG pieces the road floods
+HILIR_MAKS, BANJIR_AMBANG = 8, 4
 
 KENDARAAN = {
     "pikap": ("RL", ("organik", "organik", "kardus")), "truk": ("RL", ("kardus", "kantong", "sterofoam")),
@@ -161,7 +173,7 @@ KENDARAAN = {
 
 # Modular placement slots inside/right of yard (no overlap, road & river safe)
 YARD_SLOTS = [
-    # Koordinat dipilih di ruang kosong ilustrasi yard_iso (tidak menimpa pagar, gerbang, tiang lampu, atau kebun)
+    # Koordinat dipilih di ruang kosong ilustrasi yard_iso (tidak menimpa gapura, papan nama, parkir mobil, tiang lampu, atau kebun)
     {"id": "S1", "label": "Slot Komposter Kiri", "x": 690, "y": 400},
     {"id": "S2", "label": "Slot Alat Tengah", "x": 885, "y": 455},
     {"id": "S3", "label": "Slot Energi Kanan", "x": 1275, "y": 575},
@@ -177,19 +189,235 @@ TATA_LAHAN = {
     "lahan": [[140, 300], [420, 200], [700, 110], [1080, 110], [1420, 250], [1650, 320],
               [1650, round(611 + 0.0962 * 1650 - 75)], [140, round(611 + 0.0962 * 140 - 75)]],
     # Bangunan, tumpukan, mobil, kebun, petak tanam, tiang lampu (x0, y0, x1, y1)
-    "larangan": [[755, 120, 1045, 350], [500, 210, 760, 410], [420, 390, 700, 505], [710, 370, 840, 460],
-                 [950, 300, 1390, 470], [1410, 340, 1570, 450], [1530, 420, 1690, 530], [1410, 512, 1570, 622],
+    "larangan": [[755, 120, 1045, 350], [500, 210, 760, 410], [580, 430, 722, 526], [665, 520, 745, 594],
+                 [765, 380, 925, 600],
+                 [950, 300, 1390, 470],
                  [335, 280, 390, 600], [1395, 455, 1440, 690]],
     # Batang pohon (x, y, radius)
     "pohon": [[190, 150, 40], [440, 195, 40], [465, 255, 40], [280, 345, 40], [140, 482, 40], [700, 140, 40],
               [1195, 152, 40], [1560, 125, 40], [1440, 270, 40], [1630, 600, 40]],
-    # Pagar halaman (sama dengan FENCE di web/index.html): alat tidak boleh menumpang di garis pagar
-    "pagar": [[380, 500], [380, 420], [510, 310], [705, 180], [770, 160], [1045, 170], [1385, 345], [1390, 430], [1360, 450],
-              [1265, 500], [1180, 545], [1000, 580], [900, 580], [745, 585], [655, 565], [530, 550], [430, 530]],
+    # Pagar dihapus dari ilustrasi (Evaluasi setelah deploy 1 #7); daftar kosong = tidak ada aturan garis pagar
+    "pagar": [],
     # Atap kantor: hanya panel surya
     "atap": [800, 95, 1010, 180],
 }
 POS_PUSAT = (900, 430)  # penempatan otomatis dicari dari tengah halaman keluar
+# Evaluasi setelah deploy 4 #4: extra garden plots can be moved by the player. Position = bottom centre of the bed.
+PETAK_POS_AWAL = ((1490, 440), (1600, 520), (1490, 612))
+PETAK_R, PETAK_DY = 70, 45      # isometric bed: centre 45 px above its bottom, "radius" 70 in the 2:1 metric
+
+
+def pos_petak(s, i):
+    p = s["petak"][i].get("pos") if i < len(s["petak"]) else None
+    return tuple(p) if p else PETAK_POS_AWAL[min(i, len(PETAK_POS_AWAL) - 1)]
+
+
+def _iso_dekat(ax, ay, bx, by, jarak):
+    return (ax - bx) ** 2 + (2 * (ay - by)) ** 2 < jarak ** 2
+
+
+def petak_menimpa(s, x, y, r, kecuali=None):
+    """True when a round footprint (x, y, r) touches an owned garden plot."""
+    return any(j != kecuali and _iso_dekat(x, y, px, py - PETAK_DY, r + PETAK_R)
+               for j, (px, py) in ((j, pos_petak(s, j)) for j in range(len(s.get("petak", [])))))
+
+
+def cek_posisi_petak(s, i, x, y):
+    """None when garden plot i may stand with its bottom centre at (x, y); otherwise the reason."""
+    cy = y - PETAK_DY
+    sampel = ((x, cy), (x - 40, cy), (x + 40, cy), (x, cy - 30), (x, cy + 30))
+    if not all(_titik_boleh(px, py, False) for px, py in sampel):
+        return "Petak harus di lahanmu dan tidak menimpa bangunan, kebun utama, pohon, atau jalan."
+    for j in range(len(s["petak"])):
+        if j != i:
+            px, py = pos_petak(s, j)
+            if _iso_dekat(x, y, px, py, 2 * PETAK_R):
+                return "Petak menimpa petak lain. Geser sedikit."
+    for m in s.get("machines_owned", []):
+        mp = posisi_mesin(m)
+        if mp and _iso_dekat(mp[0], mp[1], x, cy, jejak_mesin(m["canonical_id"]) + PETAK_R):
+            return "Petak menimpa alat. Pindahkan alatnya dulu atau pilih tempat lain."
+    if benda_menimpa(s, x, cy, PETAK_R):
+        return "Petak menimpa benda di lahan. Geser sedikit."
+    return None
+
+
+# Evaluasi setelah deploy 4 #8: "Transformasi Sampah" kiosk turns sorted waste into furniture and safe building
+# material. Mass is kept: the product weighs what went in (residue is locked into the product, not released).
+# Products wait in the warehouse, can be placed on the yard as decoration, or sold in an Alun-alun booth.
+KREASI = {
+    "kursi_plastik": {"nama": "Kursi Plastik Daur Ulang", "ik": "🪑", "bahan": {"plastik_g": 5000}, "jasa": 15000, "ref": 95000, "r": 22,
+                      "info": "Plastik terpilah dicacah, dilelehkan, lalu dicetak menjadi kursi kokoh."},
+    "meja_ban": {"nama": "Meja Taman Ban Bekas", "ik": "🛞", "bahan": {"residu_g": 4000, "logam_kaca_g": 1000}, "jasa": 20000, "ref": 120000, "r": 30,
+                 "info": "Ban bekas (karet dari fraksi residu) disusun, diberi rangka logam dan alas, jadi meja taman."},
+    "bangku_kardus": {"nama": "Bangku Kardus Padat", "ik": "📦", "bahan": {"kertas_g": 4000}, "jasa": 8000, "ref": 45000, "r": 22,
+                      "info": "Kardus dilipat berlapis dan dipres sampai padat, kuat untuk diduduki."},
+    "rak_logam": {"nama": "Rak Tanaman Logam", "ik": "🗄️", "bahan": {"logam_kaca_g": 3000}, "jasa": 10000, "ref": 70000, "r": 24,
+                  "info": "Kaleng dan besi bekas dipotong, dilas, dan dicat menjadi rak tanaman bertingkat."},
+    "lampu_botol": {"nama": "Lampu Taman Botol Kaca", "ik": "💡", "bahan": {"logam_kaca_g": 1000, "plastik_g": 500}, "jasa": 6000, "ref": 30000, "r": 14,
+                    "info": "Botol kaca bekas jadi kap lampu taman, tutupnya dari plastik daur ulang."},
+    "paving": {"nama": "Paving Block Plastik-Residu", "ik": "🧱", "bahan": {"residu_g": 2000, "plastik_g": 1000}, "jasa": 8000, "ref": 40000, "r": 26,
+               "info": "Residu non-B3 dikunci dalam lelehan plastik lalu dicetak menjadi paving: bahan bangunan yang aman."},
+    "batako": {"nama": "Batako Residu Aman", "ik": "🧱", "bahan": {"residu_g": 3000}, "jasa": 6000, "ref": 30000, "r": 22,
+               "info": "Residu halus non-B3 dicampur semen dan dipadatkan menjadi batako. Residu tidak lagi ke TPA."},
+}
+for _k, _v in KREASI.items():
+    _v["berat_g"] = sum(_v["bahan"].values())
+POT_BERAT_G = 850             # one recycled pot = 850 g of pot product (the market sells pots by 850 g too)
+POT_R = 14
+POT_TUMBUH, POT_HASIL = 0.6, 0.5   # deploy 4 #9: micro planting grows faster but yields half of a plot
+
+
+def kreasi_stok_g(s):
+    return sum(KREASI[k]["berat_g"] * n for k, n in s.get("kreasi", {}).items() if k in KREASI)
+
+
+def r_benda(b):
+    return POT_R if b["jenis"] == "pot" else KREASI.get(b["jenis"], {}).get("r", 20)
+
+
+def benda_menimpa(s, x, y, r, kecuali=None):
+    return any(b["uid"] != kecuali and _iso_dekat(x, y, b["pos"][0], b["pos"][1], r + r_benda(b)) for b in s.get("benda", []))
+
+
+def cek_posisi_benda(s, uid, x, y, r):
+    for dx, dy in ((0, 0), (-r, 0), (r, 0), (0, -r / 2), (0, r / 2)):
+        if not _titik_boleh(x + dx, y + dy, False):
+            return "Posisi di luar lahan atau menimpa bangunan, kebun, pohon, atau jalan."
+    if petak_menimpa(s, x, y, r):
+        return "Posisi menimpa petak tanam."
+    if benda_menimpa(s, x, y, r, uid):
+        return "Posisi menimpa benda lain. Geser sedikit."
+    for m in s.get("machines_owned", []):
+        mp = posisi_mesin(m)
+        if mp and _iso_dekat(x, y, mp[0], mp[1], r + jejak_mesin(m["canonical_id"])):
+            return "Posisi menimpa alat. Geser sedikit."
+    return None
+
+
+def cari_posisi_benda(s, r):
+    cx, cy = 600, 560
+    titik = sorted(((x, y) for x in range(180, 1620, 20) for y in range(240, 700, 15)), key=lambda p: (p[0] - cx) ** 2 + (2 * (p[1] - cy)) ** 2)
+    for hindari in (True, False):
+        for x, y in titik:
+            if hindari and _dekat_titik_sampah(x, y, r):
+                continue
+            if cek_posisi_benda(s, None, x, y, r) is None:
+                return [x, y]
+    return None
+
+
+def aksi_benda(s, nama, payload, kini):
+    """deploy 4 #8/#9: make products, place / move / store yard objects, micro planting in recycled pots."""
+    if nama == "buat_kreasi":
+        k = str(payload.get("jenis", ""))
+        r = KREASI.get(k)
+        perlu(r is not None, "Resep tidak dikenal.")
+        kurang = [kol[:-2].replace("_", " & ") + " " + f"{(g - s[kol]) / 1000:.1f}".replace(".", ",") + " kg" for kol, g in r["bahan"].items() if s[kol] < g]
+        perlu(not kurang, "Bahan kurang: " + ", ".join(kurang) + ".")
+        perlu(s["koin"] >= r["jasa"], f"Ongkos jasa {r['jasa']:,} GC. Saldo belum cukup.".replace(",", "."))
+        for kol, g in r["bahan"].items():
+            s[kol] -= g
+        s["koin"] -= r["jasa"]
+        s["wallet"]["expenses_gc"] += r["jasa"]
+        s.setdefault("kreasi", {})[k] = s.get("kreasi", {}).get(k, 0) + 1
+        s["stat"]["pulih_unik_g"] += r["berat_g"]
+        s["stat"]["kreasi_dibuat"] = s["stat"].get("kreasi_dibuat", 0) + 1
+        catat_batch(s)
+        ubah_karma(s, -KARMA_TURUN["olah"])
+        s["poin"] += int(round(r["berat_g"] / 50 * vitality_multiplier(s)))
+        record_clean_day(s, kini)
+        return f"{r['ik']} {r['nama']} selesai dibuat dan disimpan di gudang (-{r['jasa']:,} GC jasa). Pasang di lahan atau jual di Alun-alun.".replace(",", ".")
+
+    if nama == "pasang_benda":
+        k = str(payload.get("jenis", ""))
+        if k == "pot":
+            perlu(s["pot_g"] >= POT_BERAT_G, "Perlu 1 pot daur ulang (850 g) di gudang. Buat pot dari plastik di Pabrik.")
+            r = POT_R
+        else:
+            perlu(k in KREASI and s.get("kreasi", {}).get(k, 0) > 0, "Barang ini tidak ada di gudang.")
+            r = KREASI[k]["r"]
+        perlu(len(s.get("benda", [])) < 40, "Lahan sudah penuh dengan benda (maksimal 40).")
+        pos = cari_posisi_benda(s, r)
+        perlu(pos is not None, "Tidak ada tempat kosong di lahan. Geser beberapa alat atau benda.")
+        if k == "pot":
+            s["pot_g"] -= POT_BERAT_G
+        else:
+            s["kreasi"][k] -= 1
+        s["benda_seq"] = s.get("benda_seq", 0) + 1
+        b = {"uid": f"b{s['benda_seq']}", "jenis": k, "pos": pos}
+        if k == "pot":
+            b.update(ditanam=False, tanaman_id="", detik=0.0, detik_total=0.0)
+        s.setdefault("benda", []).append(b)
+        return ("🪴 Pot dipasang di lahan. Ketuk pot untuk menanam, seret untuk memindahkan." if k == "pot"
+                else f"{KREASI[k]['ik']} {KREASI[k]['nama']} dipasang di lahan. Tekan & seret untuk memindahkan.")
+
+    uid = str(payload.get("uid", ""))
+    b = next((x for x in s.get("benda", []) if x["uid"] == uid), None)
+    perlu(b is not None, "Benda tidak ditemukan di lahan.")
+    label = "Pot" if b["jenis"] == "pot" else KREASI[b["jenis"]]["nama"]
+
+    if nama == "pindah_benda":
+        try:
+            x, y = int(round(float(payload.get("x")))), int(round(float(payload.get("y"))))
+        except (TypeError, ValueError):
+            raise ValueError("Posisi tidak valid.")
+        alasan = cek_posisi_benda(s, uid, x, y, r_benda(b))
+        perlu(alasan is None, alasan or "")
+        b["pos"] = [x, y]
+        return f"{label} dipindahkan."
+
+    if nama == "simpan_benda":
+        perlu(not b.get("ditanam"), "Panen dulu tanaman di pot ini sebelum disimpan.")
+        berat = POT_BERAT_G if b["jenis"] == "pot" else KREASI[b["jenis"]]["berat_g"]
+        perlu(kap_gudang(s) - gudang_terpakai_g(s) >= berat, "Gudang penuh.")
+        if b["jenis"] == "pot":
+            s["pot_g"] += POT_BERAT_G
+        else:
+            s.setdefault("kreasi", {})[b["jenis"]] = s.get("kreasi", {}).get(b["jenis"], 0) + 1
+        s["benda"].remove(b)
+        return f"{label} disimpan kembali ke gudang."
+
+    perlu(b["jenis"] == "pot", "Hanya pot yang bisa ditanami.")
+    if nama == "tanam_pot":
+        perlu(not b["ditanam"], "Pot ini sudah ada tanamannya.")
+        cid = str(payload.get("crop_id") or "")
+        crop = get_crop(cid)
+        perlu(crop is not None and not crop["rare"], "Pilih benih sayur biasa untuk pot.")
+        perlu(s["benih_map"].get(cid, 0) > 0, f"Stok benih {crop['nama']} kosong. Beli di Pasar Tani.")
+        s["benih_map"][cid] -= 1
+        s["benih"] = sum(v for k, v in s["benih_map"].items() if not get_crop(k)["rare"])
+        t = round(crop["detik"] * POT_TUMBUH, 1)
+        b.update(ditanam=True, tanaman_id=cid, detik=t, detik_total=t)
+        return f"Menanam {crop['nama']} di pot (skala mikro, matang dalam {t:g} detik uji)."
+
+    if nama == "panen_pot":
+        perlu(b["ditanam"] and b["detik"] <= 0, "Tanaman di pot belum siap dipanen.")
+        crop = get_crop(b["tanaman_id"]) or get_crop("CR01")
+        hasil = int(crop["hasil_g"] * POT_HASIL)
+        perlu(kap_gudang(s) - gudang_terpakai_g(s) >= hasil, "Gudang penuh — kosongkan ruang sebelum panen.")
+        s["panen_map"][b["tanaman_id"]] = s["panen_map"].get(b["tanaman_id"], 0) + hasil
+        s["biomassa_panen_g"] += hasil
+        s["panen"] += 1
+        s["stat"]["panen"] += 1
+        s["stat"]["panen_pot"] = s["stat"].get("panen_pot", 0) + 1
+        if b["tanaman_id"] not in s["stat"]["varietas_panen"]:
+            s["stat"]["varietas_panen"].append(b["tanaman_id"])
+        b.update(ditanam=False, tanaman_id="", detik=0.0, detik_total=0.0)
+        return f"Panen {hasil} g {crop['nama']} dari pot masuk gudang."
+    raise ValueError("Aksi tidak dikenal.")
+
+
+AKSI_BENDA = {"buat_kreasi", "pasang_benda", "pindah_benda", "simpan_benda", "tanam_pot", "panen_pot"}
+
+
+def cari_posisi_petak(s, i):
+    awal = PETAK_POS_AWAL[min(i, len(PETAK_POS_AWAL) - 1)]
+    if cek_posisi_petak(s, i, *awal) is None:
+        return list(awal)
+    titik = sorted(((x, y) for x in range(200, 1620, 20) for y in range(220, 700, 15)),
+                   key=lambda p: (p[0] - awal[0]) ** 2 + (2 * (p[1] - awal[1])) ** 2)
+    return next((list(p) for p in titik if cek_posisi_petak(s, i, *p) is None), None)
 
 
 def _dalam_poligon(x, y, poly):
@@ -243,9 +471,13 @@ def cek_posisi(s, uid, cid, x, y):
     for dx, dy in sampel:
         if not _titik_boleh(x + dx, y + dy, atap_ok):
             return "Posisi di luar lahan atau menimpa bangunan, kebun, pohon, atau jalan."
-    sisi = {_dalam_poligon(x + dx, y + dy, TATA_LAHAN["pagar"]) for dx, dy in sampel}
+    sisi = {_dalam_poligon(x + dx, y + dy, TATA_LAHAN["pagar"]) for dx, dy in sampel} if TATA_LAHAN["pagar"] else {False}
     if len(sisi) > 1 and not (atap_ok and TATA_LAHAN["atap"][1] <= y <= TATA_LAHAN["atap"][3] and TATA_LAHAN["atap"][0] <= x <= TATA_LAHAN["atap"][2]):
         return "Alat menumpang di garis pagar. Geser ke dalam atau ke luar pagar."
+    if petak_menimpa(s, x, y, r):
+        return "Posisi menimpa petak tanam. Geser sedikit."
+    if benda_menimpa(s, x, y, r):
+        return "Posisi menimpa benda di lahan. Geser sedikit."
     for m in s.get("machines_owned", []):
         if m["uid"] == uid:
             continue
@@ -285,7 +517,8 @@ def titik_tertutup_alat(s):
     """Titik sampah yang kini berada di bawah alat terpasang (sampah baru tidak dimunculkan di sana)."""
     alat = [(posisi_mesin(m), jejak_mesin(m["canonical_id"])) for m in s.get("machines_owned", [])]
     alat = [(p, r) for p, r in alat if p]
-    return {(tx, ty) for tx, ty in TITIK_LUAR + TITIK_POHON if any((tx - p[0]) ** 2 + (2 * (ty - p[1])) ** 2 < (r + 20) ** 2 for p, r in alat)}
+    return {(tx, ty) for tx, ty in TITIK_LUAR + TITIK_POHON
+            if any((tx - p[0]) ** 2 + (2 * (ty - p[1])) ** 2 < (r + 20) ** 2 for p, r in alat) or petak_menimpa(s, tx, ty, 15)}
 
 
 # ---- Efek produksi nyata alat dasar (Evaluasi 4): hanya alat yang TERPASANG di lahan (atau disewa) yang bekerja.
@@ -464,7 +697,8 @@ def state_awal(starter_gc=1_000_000):
         "diterima": False,
         "nama": "Penjaga Bumi",
         "gender": "pria",
-        "avatar": {"baju": "hijau", "rambut": "coklat"},
+        "avatar": {slot: daftar[0] for slot, daftar in AVATAR_ALLOW.items()},
+        "papan_lambang": "daun",
         "kota": "Bandung",
         "koin": int(starter_gc),
         "starter_gc_initial": int(starter_gc),
@@ -482,7 +716,7 @@ def state_awal(starter_gc=1_000_000):
         "kertas_g": 0,
         "logam_kaca_g": 0,
         "residu_g": 0,
-        "b3_g": 0,
+        "b3_g": 0, "b3_jemput": None, "kreasi": {}, "benda": [], "benda_seq": 0,
         # Processed outputs (grams) & mass balance
         "kompos_g": 0,
         "pelet_g": 0,
@@ -517,6 +751,7 @@ def state_awal(starter_gc=1_000_000):
         "intro_selesai": False,
         "sampah_liar": [],
         "sampah_sungai": [],  # floating river trash
+        "hilir": [],          # missed river trash piled up downstream (cleanable; floods the road when it grows)
         "sampah_seq": 0,
         "sampah_slot": 0,
         "pohon_slot": 0,
@@ -622,6 +857,11 @@ def migrasi_state(raw, cfg=None):
         for k, val in stat_awal().items():
             raw["stat"].setdefault(k, val)
         # avatar lama (rambut pendek/topi/aksesori) -> warna jaket & rambut
+        # yard v2 (no fence): litter waiting on spots that are now under the truck / gapura moves to the new spots
+        pindah = {(700, 480): (520, 470), (780, 520): (735, 445), (665, 522): (560, 430)}
+        for t in raw.get("sampah_liar", []):
+            if (t.get("x"), t.get("y")) in pindah:
+                t["x"], t["y"] = pindah[(t["x"], t["y"])]
         av_lama = raw.get("avatar") or {}
         raw["avatar"] = {slot: (av_lama.get(slot) if av_lama.get(slot) in daftar else daftar[0]) for slot, daftar in AVATAR_ALLOW.items()}
         for k, val in base["wallet"].items():
@@ -656,6 +896,7 @@ def gudang_terpakai_g(s):
         + s["pelet_g"]
         + s["pot_g"]
         + panen_g
+        + kreasi_stok_g(s)
     )
 
 
@@ -681,11 +922,42 @@ def push_celebration(s, ctype, title, subtitle, priority, kini):
     s["journal"] = s["journal"][-60:]
 
 
+# Evaluasi setelah deploy 4 #6: a licensed B3 officer (NPC) comes to collect hazardous waste, minimum 10 kg per pickup.
+# Below that amount B3 waits safely in its sealed storage, so it does not break "B3 aman" or clean days.
+B3_JEMPUT_MIN_G = 10_000
+B3_DATANG_DETIK, B3_PULANG_DETIK = 25, 25      # walk gate -> warehouse, then warehouse -> gate
+
+
+def b3_aman(s):
+    return s["b3_g"] < B3_JEMPUT_MIN_G
+
+
+def b3_belum_dijemput_kg(s):
+    return 0 if b3_aman(s) else round(s["b3_g"] / 1000, 2)
+
+
+def selesai_jemput_b3(s, kini):
+    """The officer has reached the warehouse: the B3 leaves with them (handover settles here)."""
+    j = s.get("b3_jemput")
+    if not j or j.get("diambil") or kini < j["t_ambil"]:
+        return
+    jml = min(j["g"], s["b3_g"])
+    j["diambil"] = True
+    if jml <= 0:
+        return
+    s["b3_g"] -= jml
+    s["b3_serah_g"] += jml
+    ubah_karma(s, -KARMA_TURUN["serah_b3"])
+    catat_batch(s)
+    s["poin"] += max(10, (jml * 8) // 100)
+    record_clean_day(s, j["t_ambil"])
+
+
 def record_clean_day(s, kini):
     """Hari operasi bersih = hari dengan minimal satu batch pengolahan nyata dan stok B3 nol.
     Hanya dipanggil dari aksi pengolahan (pilah/olah/daur/biogas/serah B3), bukan dari pungut atau audit."""
     day = datetime.fromtimestamp(kini, tz=WIB).strftime("%Y-%m-%d")
-    if s["b3_g"] == 0 and day not in s["stat"]["hari_bersih"]:
+    if b3_aman(s) and day not in s["stat"]["hari_bersih"]:
         s["stat"]["hari_bersih"].append(day)
 
 
@@ -798,6 +1070,60 @@ def tambah_item(s, jenis, x, y, rng, kini, **extra):
     s["sampah_liar"].append(item)
 
 
+# Evaluasi setelah deploy 3 #3: after 30 minutes of continuous play new litter appears less often (down to 35 %),
+# so long sessions do not become an endless clean-up. A break of 10+ minutes starts a fresh session.
+SESI_JEDA_DETIK, SESI_RAMAI_MENIT, SESI_SEPI_MENIT, SESI_FAKTOR_MIN = 600, 30, 60, 0.35
+
+
+# Evaluasi setelah deploy 4 #3: Karma is the burden the player leaves on the Earth (0-100 %, lower is better).
+# It rises only during active play (never while the player is away: no punishment for absence) from waste that is
+# left to leak into nature, and falls with every recovery action. Game parameters, not environmental science.
+KARMA_PER_JAM = {"banjir": 6.0, "hilir": 0.8, "lahan": 0.3}   # flood / each downstream pile / each litter above the limit
+KARMA_LAHAN_BATAS = 10                                          # litter on the yard tolerated before Karma rises
+KARMA_TURUN = {"pungut": 0.05, "pungut_hilir": 0.3, "pungut_sungai": 0.1, "pilah": 0.05, "olah": 0.1, "serah_b3": 1.0}
+KARMA_GOD_MAKS = 25
+
+
+def ubah_karma(s, delta):
+    s["karma"] = round(max(0.0, min(100.0, float(s.get("karma", 0.0)) + delta)), 2)
+
+
+def sumber_karma(s):
+    """What is raising Karma right now (percent per hour of active play)."""
+    hilir = len(s.get("hilir", []))
+    lahan = max(0, len([t for t in s.get("sampah_liar", []) if t.get("zona") == "luar"]) - KARMA_LAHAN_BATAS)
+    out = []
+    if hilir >= BANJIR_AMBANG:
+        out.append({"k": "banjir", "teks": "Jalan banjir karena sampah menumpuk di hilir sungai", "per_jam": KARMA_PER_JAM["banjir"]})
+    if hilir:
+        out.append({"k": "hilir", "teks": f"{hilir} tumpukan sampah di hilir sungai", "per_jam": round(hilir * KARMA_PER_JAM["hilir"], 2)})
+    if lahan:
+        out.append({"k": "lahan", "teks": f"{lahan} sampah berserakan melebihi batas di lahan", "per_jam": round(lahan * KARMA_PER_JAM["lahan"], 2)})
+    return out
+
+
+def tick_karma(s, kini, aktif_detik):
+    if aktif_detik <= 0:
+        return
+    laju = sum(x["per_jam"] for x in sumber_karma(s))
+    if laju:
+        ubah_karma(s, laju * aktif_detik / 3600.0)
+
+
+def catat_sesi(s, kini):
+    if kini - s.get("sesi_terakhir", 0) > SESI_JEDA_DETIK:
+        s["sesi_mulai"] = kini
+    s["sesi_terakhir"] = kini
+
+
+def faktor_spawn(s, kini):
+    menit = (kini - s.get("sesi_mulai", kini)) / 60
+    if menit <= SESI_RAMAI_MENIT:
+        return 1.0
+    t = min(1.0, (menit - SESI_RAMAI_MENIT) / (SESI_SEPI_MENIT - SESI_RAMAI_MENIT))
+    return 1.0 - (1.0 - SESI_FAKTOR_MIN) * t
+
+
 def tumbuh_sampah(s, kini):
     slot = int(kini // SAMPAH_SLOT_DETIK)
     if not s["diterima"] or slot <= s["sampah_slot"]:
@@ -809,6 +1135,8 @@ def tumbuh_sampah(s, kini):
         if len(luar) >= SAMPAH_MAKS_LUAR or not bebas:
             break
         rng = random.Random(f"liar:{sl}:{s['sampah_seq']}")
+        if rng.random() > faktor_spawn(s, kini):
+            continue
         x, y = rng.choice(bebas)
         buat_sampah(s, x, y, rng, "luar")
     s["sampah_slot"] = slot
@@ -820,7 +1148,7 @@ def jatuh_pohon(s, kini):
         return
     for sl in range(max(s["pohon_slot"] + 1, slot - 2), slot + 1):
         rng = random.Random(f"pohon:{sl}:{s['sampah_seq']}")
-        if rng.random() > 0.6:
+        if rng.random() > 0.6 * faktor_spawn(s, kini):
             continue
         ada = [t for t in s["sampah_liar"] if t.get("sumber") == "pohon"]
         terpakai = {(t["x"], t["y"]) for t in s["sampah_liar"]} | titik_tertutup_alat(s)
@@ -839,7 +1167,7 @@ def jatuh_kendaraan(s, kini):
         return
     for sl in range(max(s["jalan_slot"] + 1, slot - 2), slot + 1):
         rng = random.Random(f"jalan:{sl}:{s['sampah_seq']}")
-        if rng.random() > 0.45:
+        if rng.random() > 0.45 * faktor_spawn(s, kini):
             continue
         if sum(1 for t in s["sampah_liar"] if t.get("sumber") == "jalan") >= JALAN_MAKS:
             break
@@ -860,9 +1188,15 @@ def jatuh_kendaraan(s, kini):
 def jatuh_sungai(s, kini):
     """Floating river trash: slot 75s, 50% chance, max 4, 90s transit; missed -> downstream backlog (conserved!)."""
     masih = []
+    hilir = s.setdefault("hilir", [])
     for ev in s.get("sampah_sungai", []):
         if kini >= ev["end_at"]:
-            s["backlog_tpa_g"] += ev["g"]
+            if len(hilir) < HILIR_MAKS:   # stays in the world as a visible pile at the river's end (mass still tracked)
+                hilir.append({"id": "h" + ev["id"], "jenis": ev["jenis"], "g": ev["g"], "t": ev["end_at"]})
+                if len(hilir) == BANJIR_AMBANG:
+                    s["stat"]["banjir"] = s["stat"].get("banjir", 0) + 1
+            else:
+                s["backlog_tpa_g"] += ev["g"]
         else:
             masih.append(ev)
     s["sampah_sungai"] = masih
@@ -874,7 +1208,7 @@ def jatuh_sungai(s, kini):
         if len(s["sampah_sungai"]) >= SUNGAI_MAKS:
             break
         rng = random.Random(f"sungai:{sl}:{s['sampah_seq']}")
-        if rng.random() > 0.50:
+        if rng.random() > 0.50 * max(0.5, faktor_spawn(s, kini)):
             continue
         jenis = rng.choice(JENIS_SUNGAI)
         _, lo, hi = JENIS_SAMPAH[jenis]
@@ -988,15 +1322,24 @@ def settle_waktu(s, kini):
     selang_cap = min(28800.0, selang_raw)  # max 8h lazy tick
 
     # 1. Garden plots (lazy tick)
-    for pt in [s] + s["petak"]:
-        if pt["ditanam"] and pt["detik"] > 0:
+    for pt in [s] + s["petak"] + [b for b in s.get("benda", []) if b.get("jenis") == "pot"]:
+        if pt.get("ditanam") and pt["detik"] > 0:
             pt["detik"] = max(0.0, pt["detik"] - selang_cap)
 
-    # 2. Spawns (wild, tree, vehicle, floating river)
+    # 2. Spawns (wild, tree, vehicle, floating river) — rarer after 30 min of continuous play
+    if s["diterima"]:
+        aktif = kini - s.get("sesi_terakhir", 0) <= SESI_JEDA_DETIK   # Karma only counts active play time
+        tick_karma(s, kini, min(selang_raw, SESI_JEDA_DETIK) if aktif else 0)
+        catat_sesi(s, kini)
     tumbuh_sampah(s, kini)
     jatuh_pohon(s, kini)
     jatuh_kendaraan(s, kini)
     jatuh_sungai(s, kini)
+
+    # 2b. B3 officer pickup (deploy 4 #6)
+    selesai_jemput_b3(s, kini)
+    if s.get("b3_jemput") and kini >= s["b3_jemput"]["t_selesai"] + 5:
+        s["b3_jemput"] = None
 
     # 3. Expire rare boost & leases
     if s.get("rare_boost") and kini >= s["rare_boost"]["expires_at"]:
@@ -1131,7 +1474,8 @@ def hitung_gsg(s):
         "clean_days_10": days >= 10,
         "mass_audit": st.get("audit_neraca", 0) >= 1,
         "energy_audit": st["audit_energi"] >= 1,
-        "b3_safe": s["b3_g"] == 0,
+        "b3_safe": b3_aman(s),
+        "karma_25": s.get("karma", 0) <= KARMA_GOD_MAKS,
     }
     return {"passed": all(checks.values()), "checks": checks, "pulih_kg": round(pulih_kg, 2), "waste_kwh": round(waste_kwh, 2), "clean_days": days}
 
@@ -1169,7 +1513,7 @@ def daftar_gt(s):
         ("GT04", "Recycler", "BT04", 40000, "Pulihkan 25 kg sampah, coba 2 cara olah berbeda, dan panen pertama kali.", pulih_kg >= 25 and len(st["resep_dipakai"]) >= 2 and st["panen"] >= 1),
         ("GT05", "Guardian", "BT05", 100000, "Pulihkan 50 kg sampah, bersihkan sungai 5 kali, dan bekerja bersih 3 hari.", pulih_kg >= 50 and (st["sungai"] + st["sungai_apung"]) >= 5 and days >= 3),
         ("GT06", "Ascendant", "BT06", 250000, "Pulihkan 100 kg sampah, pakai 1 kWh listrik dari sampah, lalu cek catatan listrik.", pulih_kg >= 100 and waste_kwh >= 1 and st["audit_energi"] >= 1),
-        ("GT07", "Titan", "BT07", 500000, "Pulihkan 150 kg sampah, pakai 5 kWh listrik dari sampah, bekerja bersih 7 hari, B3 aman.", pulih_kg >= 150 and waste_kwh >= 5 and days >= 7 and s["b3_g"] == 0),
+        ("GT07", "Titan", "BT07", 500000, "Pulihkan 150 kg sampah, pakai 5 kWh listrik dari sampah, bekerja bersih 7 hari, B3 aman.", pulih_kg >= 150 and waste_kwh >= 5 and days >= 7 and b3_aman(s)),
         ("GT08", "Archon", "BT08", 1000000, "Pulihkan 200 kg sampah, pakai 10 kWh listrik dari sampah, bekerja bersih 10 hari, cek catatan gudang.", pulih_kg >= 200 and waste_kwh >= 10 and days >= 10 and st.get("audit_neraca", 0) >= 1),
         ("GT09", "God", "BT09", 2500000, "Lulus Ujian Gaia: penuhi semua syarat God di bawah. Tidak butuh kekayaan atau pabrik besar.", gsg["passed"]),
     ]
@@ -1186,10 +1530,10 @@ def daftar_gt(s):
         "GT04": [["Sampah dipulihkan", pk, 25, "kg"], ["Cara olah berbeda", len(st["resep_dipakai"]), 2, ""], ["Panen", st["panen"], 1, "×"]],
         "GT05": [["Sampah dipulihkan", pk, 50, "kg"], ["Bersih sungai", sungai, 5, "×"], ["Hari kerja bersih", days, 3, "hari"]],
         "GT06": [["Sampah dipulihkan", pk, 100, "kg"], ["Listrik dari sampah", wk, 1, "kWh"], ["Cek catatan listrik", st["audit_energi"], 1, "×"]],
-        "GT07": [["Sampah dipulihkan", pk, 150, "kg"], ["Listrik dari sampah", wk, 5, "kWh"], ["Hari kerja bersih", days, 7, "hari"], ["B3 tersisa", round(s["b3_g"] / 1000, 2), 0, "kg"]],
+        "GT07": [["Sampah dipulihkan", pk, 150, "kg"], ["Listrik dari sampah", wk, 5, "kWh"], ["Hari kerja bersih", days, 7, "hari"], ["B3 belum dijemput (≥10 kg)", b3_belum_dijemput_kg(s), 0, "kg"]],
         "GT08": [["Sampah dipulihkan", pk, 200, "kg"], ["Listrik dari sampah", wk, 10, "kWh"], ["Hari kerja bersih", days, 10, "hari"], ["Cek catatan gudang", an, 1, "×"]],
         "GT09": [["Sampah dipulihkan", pk, 200, "kg"], ["Listrik dari sampah", wk, 10, "kWh"], ["Hari kerja bersih", days, 10, "hari"],
-                 ["Cek catatan gudang", an, 1, "×"], ["Cek catatan listrik", st["audit_energi"], 1, "×"], ["B3 tersisa", round(s["b3_g"] / 1000, 2), 0, "kg"]],
+                 ["Cek catatan gudang", an, 1, "×"], ["Cek catatan listrik", st["audit_energi"], 1, "×"], ["B3 belum dijemput (≥10 kg)", b3_belum_dijemput_kg(s), 0, "kg"]],
     }
     saran = {
         "GT02": "Pungut sampah di sekitar lahan, pilah, olah, lalu jual satu lot di Pasar.",
@@ -1264,7 +1608,7 @@ def daftar_pencapaian(s):
         ("saudagar", 5, "Saudagar Hijau", saudagar_desc, min(max(0, saudagar_val), 2000), 2000),
         ("sungai", 6, "Penjaga Sungai", "Bersihkan 5 sampah di tepi/aliran sungai.", st["sungai"] + st["sungai_apung"], 5),
         ("petani", 7, "Petani Kota", "Miliki petak tanam tambahan.", len(s["petak"]), 1),
-        ("bersih", 8, "Lahan Bersih", "Bersihkan semua sampah di dalam pagar.", len(TITIK_DALAM) - dalam_sisa if s["diterima"] else 0, len(TITIK_DALAM)),
+        ("bersih", 8, "Lahan Bersih", "Bersihkan semua sampah di halaman lahanmu.", len(TITIK_DALAM) - dalam_sisa if s["diterima"] else 0, len(TITIK_DALAM)),
     ]
     return [{"id": i, "ikon": f"badges_{ik}.webp", "judul": j, "desk": d, "nilai": min(n, t), "target": t, "ok": n >= t} for i, ik, j, d, n, t in data]
 
@@ -1280,6 +1624,8 @@ def petak_dari(s, payload):
 def aksi(s, payload, kini, cfg=None):
     cfg = cfg or DEFAULT_CONFIG
     nama = payload.get("aksi", "")
+    if nama in AKSI_BENDA:
+        return aksi_benda(s, nama, payload, kini)
     wib_day = datetime.fromtimestamp(kini, tz=WIB).strftime("%Y-%m-%d")
     wib_week = datetime.fromtimestamp(kini, tz=WIB).strftime("%Y-W%W")
 
@@ -1318,11 +1664,15 @@ def aksi(s, payload, kini, cfg=None):
         # Evaluasi 4: gender dan tampilan dipilih sekali di Setting Karakter sebelum prolog
         raise ValueError("Karakter dipilih saat awal permainan dan tidak dapat diganti.")
 
+    if nama == "ganti_papan":
+        lambang = payload.get("lambang", "")
+        perlu(lambang in LAMBANG_PAPAN, "Pilih lambang dari daftar yang tersedia.")
+        s["papan_lambang"] = lambang
+        return "Papan nama lahan diperbarui."
+
     if nama == "ganti_kota":
-        kota = payload.get("kota", "")
-        perlu(kota in KOTA_SAH, "Pilih kota yang tersedia di daftar.")
-        s["kota"] = kota
-        return f"Lokasi lahan diperbarui ke {kota} (mode lokal)."
+        # Evaluasi setelah deploy 2 #4: the city is chosen once in the character setup, like the gender
+        raise ValueError("Kota dipilih saat awal permainan dan tidak dapat diganti.")
 
     if nama == "intro_selesai":
         s["intro_selesai"] = True
@@ -1351,7 +1701,7 @@ def aksi(s, payload, kini, cfg=None):
         kunci = JENIS_SAMPAH[item["jenis"]][0]
         s[kunci] += item["g"]
         if kunci == "campuran_g":
-            bg = bagi_g(item["g"], {"organik": 50, "plastik": 18, "kertas": 10, "logam_kaca": 7, "residu": 14, "B3": 1})
+            bg = bagi_g(item["g"], KOMPOSISI_KANTONG)
             for f in FRAKSI:
                 s["campuran_fraksi"][f] += bg[f]
         s["total_masuk_g"] += item["g"]
@@ -1374,9 +1724,34 @@ def aksi(s, payload, kini, cfg=None):
         drain_vitality(s, 1)
         update_wealth_and_milestones(s, kini)
         tujuan ="Area Pilah (perlu dipilah)" if kunci == "campuran_g" else "gudang"
+        ubah_karma(s, -KARMA_TURUN["pungut"])
         return f"{LABEL_SAMPAH[item['jenis']]} {item['g']} g dipungut → {tujuan} (+{reward_gc} GC kompensasi)."
 
     # ---- Pickup floating river trash (safe bank access, no B3)
+    if nama == "pungut_hilir":
+        hid = str(payload.get("id", ""))
+        ev = next((e for e in s.get("hilir", []) if e["id"] == hid), None)
+        perlu(ev is not None, "Tumpukan itu sudah dibersihkan.")
+        ruang = kap_gudang(s) - gudang_terpakai_g(s)
+        perlu(ruang >= ev["g"], "Gudang penuh — kosongkan ruang gudang terlebih dahulu.")
+        banjir_sebelum = len(s["hilir"]) >= BANJIR_AMBANG
+        kunci = JENIS_SAMPAH[ev["jenis"]][0]
+        s[kunci] += ev["g"]
+        if kunci == "campuran_g":
+            bg = bagi_g(ev["g"], KOMPOSISI_KEMASAN)
+            for f in FRAKSI:
+                s["campuran_fraksi"][f] += bg[f]
+        s["total_masuk_g"] += ev["g"]
+        s["hilir"].remove(ev)
+        s["stat"]["sungai_apung"] += 1
+        s["stat"]["pungut"] += 1
+        s["poin"] += 5
+        drain_vitality(s, 1)
+        update_wealth_and_milestones(s, kini)
+        surut = banjir_sebelum and len(s["hilir"]) < BANJIR_AMBANG
+        ubah_karma(s, -KARMA_TURUN["pungut_hilir"])
+        return f"{LABEL_SAMPAH[ev['jenis']]} ({ev['g']} g) diangkat dari hilir sungai." + (" Air mulai surut, jalan tidak banjir lagi!" if surut else "")
+
     if nama == "pungut_sungai":
         rid = str(payload.get("id", ""))
         ev = next((e for e in s.get("sampah_sungai", []) if e["id"] == rid), None)
@@ -1387,7 +1762,7 @@ def aksi(s, payload, kini, cfg=None):
         kunci = JENIS_SAMPAH[ev["jenis"]][0]
         s[kunci] += ev["g"]
         if kunci == "campuran_g":
-            bg = bagi_g(ev["g"], {"organik": 20, "plastik": 50, "kertas": 10, "logam_kaca": 10, "residu": 10, "B3": 0})
+            bg = bagi_g(ev["g"], KOMPOSISI_KEMASAN)
             for f in FRAKSI:
                 s["campuran_fraksi"][f] += bg[f]
         s["total_masuk_g"] += ev["g"]
@@ -1405,6 +1780,7 @@ def aksi(s, payload, kini, cfg=None):
         s["poin"] += 5
         drain_vitality(s, 1)
         update_wealth_and_milestones(s, kini)
+        ubah_karma(s, -KARMA_TURUN["pungut_sungai"])
         return f"{LABEL_SAMPAH[ev['jenis']]} ({ev['g']} g) diamankan dari tepi sungai (+{reward_gc} GC)."
 
     # ---- Land expansion (Realistic_v1 prices)
@@ -1413,10 +1789,24 @@ def aksi(s, payload, kini, cfg=None):
         perlu(n < len(HARGA_PETAK_REALISTIS), "Semua petak tanam tambahan sudah dimiliki.")
         harga = HARGA_PETAK_REALISTIS[n]
         perlu(s["koin"] >= harga, f"Petak tanam baru seharga {harga:,} GC. Saldo belum mencukupi.")
+        pos = cari_posisi_petak(s, n)
+        perlu(pos is not None, "Lahan penuh. Pindahkan beberapa alat agar ada tempat untuk petak baru.")
         s["koin"] -= harga
         s["wallet"]["expenses_gc"] += harga
-        s["petak"].append({"ditanam": False, "tanaman": "", "tanaman_id": "", "detik": 0.0, "dipupuk": False})
-        return f"Petak tanam ke-{n + 2} dibangun di sisi kanan lahan (-{harga:,} GC)."
+        s["petak"].append({"ditanam": False, "tanaman": "", "tanaman_id": "", "detik": 0.0, "dipupuk": False, "pos": pos})
+        return f"Petak tanam ke-{n + 2} dibangun (-{harga:,} GC). Tekan & seret petaknya untuk memindahkan."
+
+    if nama == "pindah_petak":   # Evaluasi setelah deploy 4 #4
+        try:
+            i = int(payload.get("i"))
+            x, y = int(round(float(payload.get("x")))), int(round(float(payload.get("y"))))
+        except (TypeError, ValueError):
+            raise ValueError("Posisi tidak valid.")
+        perlu(0 <= i < len(s["petak"]), "Petak tidak ditemukan.")
+        alasan = cek_posisi_petak(s, i, x, y)
+        perlu(alasan is None, alasan or "")
+        s["petak"][i]["pos"] = [x, y]
+        return f"Petak tanam ke-{i + 2} dipindahkan."
 
     if nama == "tambah_gudang":
         n = s["gudang_upgrade"]
@@ -1564,6 +1954,7 @@ def aksi(s, payload, kini, cfg=None):
         catat_batch(s)
         drain_vitality(s, 2)
         record_clean_day(s, kini)
+        ubah_karma(s, -KARMA_TURUN["pilah"])
         return f"Dipilah {batch_g} g sesuai komposisi asal → {bagian['organik']}g organik, {bagian['plastik']}g plastik, {bagian['kertas']}g kertas, {bagian['logam_kaca']}g logam/kaca, {bagian['residu']}g residu, {bagian['B3']}g B3."
 
     # ---- Processing: Compost, Plastic Pellet, Plastic Pot
@@ -1583,7 +1974,7 @@ def aksi(s, payload, kini, cfg=None):
         if "kompos" not in s["stat"]["resep_dipakai"]:
             s["stat"]["resep_dipakai"].append("kompos")
         s["poin"] += int(round(40 * vitality_multiplier(s)))
-        s["karma"] = max(0.0, round(s["karma"] - 0.1, 2))
+        ubah_karma(s, -KARMA_TURUN["olah"])
         drain_vitality(s, 2)
         record_clean_day(s, kini)
         return f"{masuk:,} g organik → {masuk // 2:,} g kompos, {masuk * 9 // 20:,} g uap/air, {masuk // 20:,} g residu (catatan gudang cocok)."
@@ -1605,22 +1996,20 @@ def aksi(s, payload, kini, cfg=None):
         if nama not in s["stat"]["resep_dipakai"]:
             s["stat"]["resep_dipakai"].append(nama)
         s["poin"] += int(round(60 * vitality_multiplier(s)))
-        s["karma"] = max(0.0, round(s["karma"] - 0.1, 2))
+        ubah_karma(s, -KARMA_TURUN["olah"])
         drain_vitality(s, 2)
         record_clean_day(s, kini)
         label = "pot daur ulang" if nama == "kreasi" else "pelet plastik"
         return f"{kg * 1000:,} g plastik → {hasil:,} g {label}, {uap:,} g terkendali, {sisa:,} g residu" + (" (pencacah aktif)." if cacah else ".")
 
     # ---- B3 licensed handover (D03)
-    if nama == "serah_b3":
-        perlu(s["b3_g"] >= 10, "Belum ada fraksi B3 untuk diserahkan.")
-        jml = s["b3_g"]
-        s["b3_g"] = 0
-        s["b3_serah_g"] += jml
-        catat_batch(s)
-        s["poin"] += max(10, (jml * 8) // 100)
-        record_clean_day(s, kini)
-        return f"{jml} g B3 diserahkan ke pengolah berizin (aman, tidak masuk pengolahan umum)."
+    if nama == "serah_b3":   # call the licensed B3 officer (NPC); the handover settles when they reach the warehouse
+        j = s.get("b3_jemput")
+        perlu(not j or kini >= j["t_selesai"], "Petugas B3 sedang dalam perjalanan.")
+        perlu(s["b3_g"] >= B3_JEMPUT_MIN_G, "Petugas B3 menjemput minimal 10 kg. Stok B3-mu baru " + f"{s['b3_g'] / 1000:.1f}".replace(".", ",") + " kg; simpan dulu dengan aman.")
+        s["b3_jemput"] = {"g": s["b3_g"], "t0": kini, "t_ambil": kini + B3_DATANG_DETIK,
+                          "t_selesai": kini + B3_DATANG_DETIK + B3_PULANG_DETIK, "diambil": False}
+        return "Petugas B3 berizin dipanggil untuk menjemput " + f"{s['b3_g'] / 1000:.1f}".replace(".", ",") + " kg limbah B3. Ia akan datang ke gudangmu."
 
     # ---- Formal Mass Balance Audit (for GT03/GT08/PR10)
     if nama == "audit_neraca":
@@ -1731,7 +2120,8 @@ def aksi(s, payload, kini, cfg=None):
         s["benih_map"][cid] -= 1
         s["benih"] = sum(v for k, v in s["benih_map"].items() if not get_crop(k)["rare"])
         s["stok_langka"] = sum(v for k, v in s["benih_map"].items() if get_crop(k)["rare"])
-        pt.update(ditanam=True, tanaman=crop["nama"], tanaman_id=cid, detik=float(crop["detik"]), dipupuk=False)
+        # detik_total lets the client draw every growth bar at the same size, filling at the crop's own speed
+        pt.update(ditanam=True, tanaman=crop["nama"], tanaman_id=cid, detik=float(crop["detik"]), detik_total=float(crop["detik"]), dipupuk=False)
         drain_vitality(s, 1)
         return f"Menanam {crop['nama']} (matang dalam {crop['detik']} detik uji)."
 
@@ -1880,6 +2270,15 @@ def aksi(s, payload, kini, cfg=None):
         inst["slot"], inst["pos"] = None, pos
         inst.pop("disimpan", None)
         return "Alat ditempatkan di lahan. Seret untuk mengatur posisinya."
+
+    if nama == "putar_mesin":   # Evaluasi setelah deploy 3 #4: turn a placed item a quarter to the left or right
+        uid = str(payload.get("uid", ""))
+        inst = next((m for m in s["machines_owned"] if m["uid"] == uid), None)
+        perlu(inst is not None and inst.get("pos"), "Alat tidak ditemukan di lahan.")
+        langkah = {"kiri": -1, "kanan": 1}.get(payload.get("arah"))
+        perlu(langkah is not None, "Arah putar harus kiri atau kanan.")
+        inst["arah"] = (int(inst.get("arah", 0)) + langkah) % 4
+        return f"{(get_machine(inst['canonical_id']) or {}).get('nama', 'Alat')} diputar ke {payload.get('arah')}."
 
     if nama == "pindah_mesin":
         uid = str(payload.get("uid", ""))
@@ -2087,6 +2486,11 @@ def meta_statis():
         "yard_slots": YARD_SLOTS,
         "mesin_tidak_dipasang": sorted(MESIN_TIDAK_DIPASANG),
         "label_sampah": LABEL_SAMPAH,
+        "lambang_papan": list(LAMBANG_PAPAN),
+        # pickup popup (Evaluasi setelah deploy 1 #11): where each kind is stored + composition of mixed waste
+        "info_sampah": {j: {"label": LABEL_SAMPAH[j], "simpan": v[0][:-2],
+                            "komposisi": (KOMPOSISI_KANTONG if j == "kantong" else KOMPOSISI_KEMASAN) if v[0] == "campuran_g" else None}
+                        for j, v in JENIS_SAMPAH.items()},
         "sandbox_packages": SANDBOX_TOPUP_PACKAGES,
         "catalog_stats": load_seed()["stats"],
     }
@@ -2109,6 +2513,9 @@ def ringkasan_ekstra(s, kini, cfg=None):
             "fee_tetap": tpl["fee_tetap"], "gc_per_km": tpl["gc_per_km"], "handling_per_kg": tpl["handling_per_kg"],
         }
     return {
+        "karma_sumber": sumber_karma(s),
+        "banjir": len(s.get("hilir", [])) >= BANJIR_AMBANG,
+        "banjir_ambang": BANJIR_AMBANG,
         "gudang_terpakai_g": terpakai,
         "gudang_bebas_g": max(0, kap_gudang(s) - terpakai),
         "gudang_kap_g": kap_gudang(s),
@@ -2128,6 +2535,10 @@ def ringkasan_ekstra(s, kini, cfg=None):
         "chosen_eval": evaluasi_chosen_provisional(s),
         "pencapaian": daftar_pencapaian(s),
         "harga_petak": HARGA_PETAK_REALISTIS[len(s["petak"])] if len(s["petak"]) < len(HARGA_PETAK_REALISTIS) else None,
+        "petak_berikut_pos": cari_posisi_petak(s, len(s["petak"])) if len(s["petak"]) < len(HARGA_PETAK_REALISTIS) else None,
+        "petak_geo": {"r": PETAK_R, "dy": PETAK_DY},
+        "crop_langka": [k for k, c in load_seed()["_crop_by_id"].items() if c.get("rare")],
+        "kreasi": KREASI, "pot": {"berat_g": POT_BERAT_G, "r": POT_R, "tumbuh": POT_TUMBUH, "hasil": POT_HASIL},
         "harga_gudang": HARGA_GUDANG_REALISTIS[s["gudang_upgrade"]] if s["gudang_upgrade"] < len(HARGA_GUDANG_REALISTIS) else None,
         "harga_produk": {k: {"min_g": v[1], "gc": int(round(v[2] * cfg["price_multiplier"]))} for k, v in HARGA_PRODUK_REALISTIS.items()},
         "info_mesin": info_mesin_milik(s),

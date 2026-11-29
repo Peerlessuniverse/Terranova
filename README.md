@@ -1,4 +1,4 @@
-# TERRA NOVA — Peradaban Bumi Baru
+# TERRA GRANUMA — Peradaban Bumi Baru
 Chapter I · The Calling of Gaia · Paket Fase 0 (v0.8 · DWE + DLE + Kebun Gaia)
 
 ## Mainkan simulasi review lokal
@@ -13,7 +13,7 @@ Pada macOS atau Linux jalankan:
 Buka http://127.0.0.1:8765 di browser. Progres tersimpan atomik pada `gaia.sqlite3` dengan kunci permintaan UUID idempotent. Server terikat ke loopback untuk penggunaan lokal.
 
 ## Fitur pada prototipe review lokal (v0.8 / DESIGN_SPEC v1.3)
-- **Landing page + akun (`web/landing.html`):** Membuka `/` tanpa sesi menampilkan landing page (desain `Asset/Terra Nova_ Gaia’s New Civilization.png`) dengan form **Daftar / Login**. Tombol Google tampil sebagai "segera hadir".
+- **Landing page + akun (`web/landing.html`):** Membuka `/` tanpa sesi menampilkan landing page (desain `Asset/Terra Granuma_ Gaia’s New Civilization.png`) dengan form **Daftar / Login**. Tombol Google tampil sebagai "segera hadir".
   - **Daftar** → opening cinematic *The Calling of Gaia* (`cinematic-web/runtime`, disajikan di `/intro/`) langsung diputar tanpa tombol awal. Di akhir video ada **Aku menerima panggilanmu** dan **Ulangi cinematic**. Menerima panggilan → langsung ke lahan (karakter dan kota bawaan, nama = nama pengguna).
   - **Login** pemain lama → langsung ke lahan, tanpa video. Akun yang sudah daftar tapi belum menerima panggilan akan melihat cinematic lagi.
   - Jika browser memblokir suara otomatis (umumnya Safari/iOS), cinematic menampilkan satu tombol *Putar* sebagai cadangan.

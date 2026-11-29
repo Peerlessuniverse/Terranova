@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d2a1f">
-<title>TERRA NOVA · Peradaban Bumi Baru</title>
-<meta name="description" content="TERRA NOVA: Peradaban Bumi Baru. Chapter I — The Calling of Gaia. Bangun pabrik daur ulang, pulihkan kota, dan selamatkan Bumi.">
-<link rel="preload" href="/assets/landing/hero.webp" as="image" type="image/webp">
+<title>TERRA GRANUMA · Peradaban Bumi Baru</title>
+<meta name="description" content="TERRA GRANUMA: Peradaban Bumi Baru. Chapter I — The Calling of Gaia. Bangun pabrik daur ulang, pulihkan kota, dan selamatkan Bumi.">
+<link rel="preload" href="/assets/landing/hero.webp?v=2" as="image" type="image/webp">
 <style>
 :root{
   --bg:#0b241a;--bg2:#103426;--panel:#123a2b;--line:#2f5f45;--gold:#e8c56e;--gold2:#c99b3c;
@@ -39,7 +39,7 @@ button,input{font:inherit}
   min-height:min(calc(100vh - 190px),780px);
   background:radial-gradient(ellipse at 85% 30%,#2d6b47 0,#14402d 45%,var(--bg) 100%)}
 .art{position:relative;width:100%;min-height:100%;
-  background:url(/assets/landing/hero.webp) 75% 18%/cover no-repeat}
+  background:url(/assets/landing/hero.webp?v=2) 75% 18%/cover no-repeat}
 .authcol{align-self:center}
 .art::after{content:"";position:absolute;inset:0;pointer-events:none;
   background:linear-gradient(90deg,transparent 88%,#14402d 100%),linear-gradient(transparent 82%,var(--bg) 100%)}
@@ -103,6 +103,18 @@ button,input{font:inherit}
 .step b{display:block;color:#fff;font-size:16px;margin-bottom:4px}
 .step span{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--gold);color:#1d2a22;font-weight:800;margin-bottom:8px}
 .step p{margin:0;font-size:14px}
+.kms-cari{width:100%;margin:14px 0 4px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:#fff;font-size:15px}
+.kms{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:12px}
+.kms-g{padding:14px 16px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+.kms-g h3{margin:0 0 8px;font-size:16px;color:var(--gold)}
+.kms-g dl{margin:0}
+.kms-i{padding:8px 0;border-top:1px solid var(--line)}
+.kms-i:first-child{border-top:0}
+.kms-i dt{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px}
+.kms-i dt b{color:#fff;font-size:15px}
+.kms-i dt span{font-size:13px;font-style:italic;opacity:.85}
+.kms-i dd{margin:3px 0 0;font-size:14px;line-height:1.45}
+.kms-kosong{text-align:center;opacity:.8}
 footer{margin-top:64px;padding:22px 16px 30px;text-align:center;color:#9fb6a6;font-size:13px;border-top:1px solid #ffffff12}
 
 /* ---------- opening cinematic overlay ---------- */
@@ -114,21 +126,24 @@ footer{margin-top:64px;padding:22px 16px 30px;text-align:center;color:#9fb6a6;fo
 .setup .pv{position:relative;display:grid;place-items:center;min-height:420px;background:radial-gradient(ellipse at 50% 85%,#5f9c45 0,#3f7a32 35%,#1d4a2c 70%)}
 .setup .pv canvas{image-rendering:auto;max-width:100%}
 .setup .pv .nm{position:absolute;bottom:18px;left:0;right:0;text-align:center;font:800 18px system-ui;text-shadow:0 2px 0 #0b1d14}
-.setup .bd{padding:24px 26px;display:flex;flex-direction:column;gap:14px}
+.setup .bd{padding:20px 24px;display:flex;flex-direction:column;gap:12px}
 .setup h2{margin:0;font:800 26px Georgia,serif;color:#f6d36b}
 .setup .lead{margin:0;color:#cfe6c4;font-size:14px}
 .setup .t{display:block;margin-bottom:6px;font-size:12px;font-weight:800;letter-spacing:.1em;color:#f6d36b;text-transform:uppercase}
 .setup input{width:100%;min-height:44px;background:#ffffff14;color:#fff;border:1px solid #ffffff40;border-radius:10px;padding:8px 12px;font:inherit}
 .gpick{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.gpick button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px;border-radius:12px;border:2px solid #ffffff30;background:#ffffff0d;color:#fff;font-weight:800;cursor:pointer}
-.gpick button img{height:78px}
+.gpick button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px;border-radius:12px;border:2px solid #ffffff30;background:#ffffff0d;color:#fff;font-weight:800;cursor:pointer}
+.gpick button img{height:54px}
 .gpick button[aria-checked="true"]{border-color:#e8f07a;background:#5aa04a44;box-shadow:0 0 0 2px #e8f07a55}
-.sw{display:flex;gap:8px;flex-wrap:wrap}
-.sw button{width:40px;height:40px;border-radius:50%;border:3px solid #ffffff40;cursor:pointer;padding:0}
-.sw button[aria-checked="true"]{border-color:#fff;box-shadow:0 0 0 3px #e8c56e}
+.sw{display:flex;gap:4px;flex-wrap:wrap}
+.sw button{width:22px;height:22px;border-radius:50%;border:2px solid #ffffff40;cursor:pointer;padding:0}
+.swgrid{display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:center}
+.swgrid .t{margin:0}
+.setup select{width:100%;min-height:44px;background:#16362a;color:#fff;border:1px solid #ffffff40;border-radius:10px;padding:8px 12px;font:inherit}
+.sw button[aria-checked="true"]{border-color:#fff;box-shadow:0 0 0 2px #e8c56e;transform:scale(1.15)}
 .setup .mulai{min-height:52px;border-radius:12px;border:2px solid #e8f07a;background:linear-gradient(#3fa163,#1f6e43);color:#fff;font:800 17px system-ui;cursor:pointer}
 .setup .note{font-size:12px;color:#b9d4c4;margin:0}
-@media(max-width:760px){.setup{grid-template-columns:1fr}.setup .pv{min-height:240px}.setup .bd{padding:16px}}
+@media(max-width:760px){.sw button{width:22px;height:22px}.swgrid{grid-template-columns:1fr;gap:4px}.swgrid .sw{margin-bottom:6px}.setup{grid-template-columns:1fr}.setup .pv{min-height:240px}.setup .bd{padding:16px}}
 #introBox{position:fixed;inset:0;z-index:100;background:#030808;transition:opacity .8s ease}
 #introBox[hidden]{display:none}
 #introBox iframe{transition:opacity .7s ease}
@@ -150,18 +165,19 @@ footer{margin-top:64px;padding:22px 16px 30px;text-align:center;color:#9fb6a6;fo
   .strip{grid-template-columns:1fr;margin-top:16px}
   .card img{width:76px}
 }
-@media (max-width:420px){ .brand b{font-size:21px} .brand img{width:36px;height:36px} }
+@media (max-width:420px){ .brand{min-width:0} .brand b{font-size:18px;letter-spacing:0} .brand img{width:32px;height:32px} .btn-masuk{padding:8px 12px} }
 @media (prefers-reduced-motion:reduce){ html{scroll-behavior:auto} #introBox{transition:none} }
 </style>
 </head>
 <body>
 <header class="top">
-  <a class="brand" href="#beranda" aria-label="TERRA NOVA, beranda"><img src="/assets/img/ui_logo.png" alt=""><b>TERRA NOVA</b></a>
+  <a class="brand" href="#beranda" aria-label="TERRA GRANUMA, beranda"><img src="/assets/img/ui_logo.png" alt=""><b>TERRA GRANUMA</b></a>
   <nav class="links" aria-label="Menu">
     <a href="#beranda" class="on">🏠 Beranda</a>
     <a href="#tentang">🌿 Tentang</a>
     <a href="#cerita">📖 Cerita</a>
     <a href="#cara-bermain">🎮 Cara Bermain</a>
+    <a href="#istilah">📚 Istilah</a>
   </nav>
   <button class="btn-masuk" id="topMasuk" type="button">👤 Masuk</button>
 </header>
@@ -169,7 +185,7 @@ footer{margin-top:64px;padding:22px 16px 30px;text-align:center;color:#9fb6a6;fo
 <main>
   <section class="hero" id="beranda">
     <div class="art" role="img" aria-label="Dewi Gaia mengulurkan tangan; di kiri timbunan sampah dan cerobong asap, di kanan kota hijau dengan pabrik daur ulang, sungai jernih dan panel surya"></div>
-    <h1 class="sr-only">TERRA NOVA — Peradaban Bumi Baru. Chapter I — The Calling of Gaia. One Earth. One Destiny. A New Civilization.</h1>
+    <h1 class="sr-only">TERRA GRANUMA — Peradaban Bumi Baru. Chapter I — The Calling of Gaia. One Earth. One Destiny. A New Civilization.</h1>
 
     <div class="authcol"><div class="auth" id="auth">
       <div class="tabs" role="tablist" aria-label="Daftar atau masuk">
@@ -179,7 +195,7 @@ footer{margin-top:64px;padding:22px 16px 30px;text-align:center;color:#9fb6a6;fo
 
       <form id="formDaftar" role="tabpanel" aria-labelledby="tabDaftar" novalidate>
         <h2>Mulai perjalananmu bersama Gaia</h2>
-        <p class="lead">Buat akun dan bangun peradaban baru di Terra Nova.</p>
+        <p class="lead">Buat akun dan bangun peradaban baru di Terra Granuma.</p>
         <div class="field">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>
           <input id="dUser" name="username" autocomplete="username" placeholder="Nama Pengguna" aria-label="Nama pengguna" required minlength="3" maxlength="24">
@@ -233,13 +249,21 @@ footer{margin-top:64px;padding:22px 16px 30px;text-align:center;color:#9fb6a6;fo
   </section>
 
   <section class="info" id="tentang">
-    <h2>Tentang Terra Nova</h2>
-    <p>Terra Nova adalah game simulasi pengelolaan sampah. Kamu memulai dari lahan kecil berpagar di depan jalan dan sungai: mengangkut sampah dari permukiman, pasar, dan tepi sungai, memilahnya menjadi enam fraksi, lalu mengolahnya menjadi kompos, pelet plastik, dan pot daur ulang. Setiap gram tercatat dalam neraca massa, tidak ada sampah yang hilang begitu saja.</p>
+    <h2>Tentang Terra Granuma</h2>
+    <p>Terra Granuma adalah game simulasi pengelolaan sampah. Kamu memulai dari lahan kecil berpagar di depan jalan dan sungai: mengangkut sampah dari permukiman, pasar, dan tepi sungai, memilahnya menjadi enam fraksi, lalu mengolahnya menjadi kompos, pelet plastik, dan pot daur ulang. Setiap gram tercatat dalam neraca massa, tidak ada sampah yang hilang begitu saja.</p>
   </section>
 
   <section class="info" id="cerita">
     <h2>Cerita: The Calling of Gaia</h2>
     <p>Bumi memiliki siklusnya sendiri, namun kota tumbuh dan sampah terus menumpuk. Gaia, jiwa Bumi, telah menyaksikan perjalanan peradaban manusia dan merasakan setiap luka di tanah, sungai, dan udara. Ia tidak membutuhkan lebih banyak janji, ia membutuhkan tindakan. Hari ini Gaia memanggilmu untuk membangun peradaban baru, dimulai dari kotamu sendiri.</p>
+  </section>
+
+  <section class="info" id="istilah">
+    <h2>Kamus Istilah &amp; Singkatan</h2>
+    <p>Bingung dengan singkatan seperti DRES, BHI, atau B3? Semua istilah yang muncul di dalam game dijelaskan di sini.</p>
+    <input type="search" id="kmsCari" class="kms-cari" placeholder="🔎 Cari istilah, misalnya: listrik, plastik, BHI…" autocomplete="off" aria-label="Cari istilah">
+    <div class="kms" id="kmsDaftar"></div>
+    <p class="kms-kosong" id="kmsKosong" hidden>Istilah tidak ditemukan.</p>
   </section>
 
   <section class="info" id="cara-bermain">
@@ -252,11 +276,11 @@ footer{margin-top:64px;padding:22px 16px 30px;text-align:center;color:#9fb6a6;fo
     </div>
   </section>
 </main>
-<footer>TERRA NOVA · Peradaban Bumi Baru · Chapter I — The Calling of Gaia</footer>
+<footer>TERRA GRANUMA · Peradaban Bumi Baru · Chapter I — The Calling of Gaia</footer>
 
 <!-- opening cinematic: plays right after sign-up, ends with "Aku menerima panggilanmu" / "Ulangi cinematic" -->
 <div id="setupBox" hidden role="dialog" aria-modal="true" aria-labelledby="setupTitle">
-  <button type="button" id="temaBtn" aria-label="Matikan lagu tema" title="Lagu tema Terra Nova">🎵</button>
+  <button type="button" id="temaBtn" aria-label="Matikan lagu tema" title="Lagu tema" hidden>🎵</button>
   <div class="setup">
     <div class="pv"><canvas id="setupPv" width="260" height="360" aria-label="Pratinjau karakter"></canvas><div class="nm" id="setupNm"></div></div>
     <div class="bd">
@@ -268,15 +292,22 @@ footer{margin-top:64px;padding:22px 16px 30px;text-align:center;color:#9fb6a6;fo
           <button type="button" role="radio" data-g="pria" aria-checked="true"><img src="/assets/sprites/player_5.webp" alt="">Pria</button>
           <button type="button" role="radio" data-g="wanita" aria-checked="false"><img src="/assets/sprites/playerf_4.webp" alt="">Wanita</button>
         </div></div>
-      <div><span class="t">Warna jaket</span><div class="sw" id="swBaju" role="radiogroup" aria-label="Warna jaket"></div></div>
-      <div><span class="t">Warna rambut</span><div class="sw" id="swRambut" role="radiogroup" aria-label="Warna rambut"></div></div>
+      <div><label class="t" for="setupKota">Kota lahanmu</label><select id="setupKota"></select></div>
+      <div class="swgrid">
+        <span class="t">Jaket</span><div class="sw" id="sw_baju" role="radiogroup" aria-label="Warna jaket"></div>
+        <span class="t">Kaos</span><div class="sw" id="sw_kaos" role="radiogroup" aria-label="Warna kaos"></div>
+        <span class="t">Sepatu</span><div class="sw" id="sw_sepatu" role="radiogroup" aria-label="Warna sepatu"></div>
+        <span class="t">Rambut</span><div class="sw" id="sw_rambut" role="radiogroup" aria-label="Warna rambut"></div>
+        <span class="t">Kulit</span><div class="sw" id="sw_kulit" role="radiogroup" aria-label="Warna kulit"></div>
+      </div>
       <button type="button" class="mulai" id="setupGo">▶ Mulai & Tonton Prolog</button>
-      <p class="note">Setelah prolog, Gaia membawamu ke lahan pertamamu di Bandung.</p>
+      <p class="note">Setelah prolog, Gaia membawamu ke lahan pertamamu di kota pilihanmu.</p>
     </div>
   </div>
 </div>
 <div id="introBox" hidden></div>
-<script src="/assets/tn_avatar.js?v=e4"></script>
+<script src="/assets/tn_avatar.js?v=a5"></script>
+<script src="/assets/tn_istilah.js?v=1"></script>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -284,7 +315,11 @@ const uuid = () => (crypto.randomUUID ? crypto.randomUUID() :
   'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));
 let username = '';
 // ---- Setting Karakter (Evaluasi 4): sebelum prolog, sekali per akun
-const setup = JSON.parse(sessionStorage.getItem('tn_setup') || 'null') || { gender: 'pria', baju: 'hijau', rambut: 'coklat', nama: '' };
+const setup = JSON.parse(sessionStorage.getItem('tn_setup') || 'null') || { gender: 'pria', nama: '', kota: 'Bandung' };
+// Evaluasi setelah deploy 1: city + 5 colour slots chosen here (same lists as KOTA_SAH / AVATAR_ALLOW on the server)
+const KOTA = ['Bandung', 'Jakarta', 'Surabaya', 'Yogyakarta', 'Semarang', 'Medan', 'Makassar', 'Kota lainnya'];
+TN_AVATAR.SLOT.forEach(sl => { if (!TN_AVATAR.PILIHAN[sl][setup[sl]]) setup[sl] = Object.keys(TN_AVATAR.PILIHAN[sl])[0]; });
+if (!KOTA.includes(setup.kota)) setup.kota = 'Bandung';
 let gender = setup.gender;
 const PV_POSE = { pria: ['player_5', 'player_4', 'player_5', 'player_6'], wanita: ['playerf_4', 'playerf_5', 'playerf_4', 'playerf_5'] };
 const pvImg = {};
@@ -305,17 +340,30 @@ function gambarPratinjau(t) {
   if (!$('setupBox').hidden) requestAnimationFrame(gambarPratinjau);
 }
 function isiSwatch(id, daftar, key) {
-  $(id).innerHTML = Object.entries(daftar).map(([k, v]) => `<button type="button" role="radio" aria-label="${k}" title="${k}" data-k="${k}" style="background:${v.sw}" aria-checked="${setup[key] === k}"></button>`).join('');
+  $(id).innerHTML = Object.entries(daftar).map(([k, v]) => `<button type="button" role="radio" aria-label="${v.nama}" title="${v.nama}" data-k="${k}" style="background:${v.sw}" aria-checked="${setup[key] === k}"></button>`).join('');
   $(id).querySelectorAll('button').forEach(b => b.onclick = () => {
     setup[key] = b.dataset.k; simpanSetup();
     $(id).querySelectorAll('button').forEach(x => x.setAttribute('aria-checked', String(x === b)));
   });
 }
-/* theme song "Terra Nova" plays softly while the player sets up the character (the sign-up click allows sound) */
+/* glossary (Kamus Istilah): rendered from /assets/tn_istilah.js */
+$('kmsDaftar').innerHTML = (window.TN_ISTILAH || []).map(g => `<div class="kms-g"><h3>${g.ik} ${g.judul}</h3><dl>${g.isi.map(x =>
+  `<div class="kms-i" data-cari="${(x.k + ' ' + x.p + ' ' + x.a).toLowerCase().replace(/"/g, '')}"><dt><b>${x.k}</b><span>${x.p}</span></dt><dd>${x.a}</dd></div>`).join('')}</dl></div>`).join('');
+/* glossary search (Kamus Istilah) */
+$('kmsCari').oninput = e => {
+  const q = e.target.value.trim().toLowerCase(); let ada = 0;
+  document.querySelectorAll('.kms-i').forEach(i => { const ok = !q || i.dataset.cari.includes(q); i.hidden = !ok; ada += ok; });
+  document.querySelectorAll('.kms-g').forEach(g => { g.hidden = !g.querySelector('.kms-i:not([hidden])'); });
+  $('kmsKosong').hidden = ada > 0;
+};
+/* theme song during character setup: turned off after the rename (the song is titled with the old name).
+   Set TEMA_AKTIF = true and put a new song file in TEMA_SRC to bring it back. */
+const TEMA_AKTIF = false, TEMA_SRC = '/assets/musik/tema_terra_nova.m4a';
 const tema = { a: null, h: null,
   mulai() {
+    if (!TEMA_AKTIF) return;
     try { if (localStorage.getItem('tn_musik_on') === '0') { $('temaBtn').classList.add('off'); return; } } catch (e) { }
-    const a = this.a || (this.a = Object.assign(new Audio('/assets/musik/tema_terra_nova.m4a'), { loop: true, volume: 0 }));
+    const a = this.a || (this.a = Object.assign(new Audio(TEMA_SRC), { loop: true, volume: 0 }));
     a.play().then(() => this.ke(0.5)).catch(() => $('temaBtn').classList.add('off'));
   },
   ke(v, lalu) {   // fade
@@ -338,8 +386,9 @@ function showSetup() {
     b.setAttribute('aria-checked', String(b.dataset.g === gender));
     b.onclick = () => { gender = b.dataset.g; simpanSetup(); document.querySelectorAll('.gpick button').forEach(x => x.setAttribute('aria-checked', String(x === b))); };
   });
-  isiSwatch('swBaju', TN_AVATAR.BAJU, 'baju');
-  isiSwatch('swRambut', TN_AVATAR.RAMBUT, 'rambut');
+  TN_AVATAR.SLOT.forEach(sl => isiSwatch('sw_' + sl, TN_AVATAR.PILIHAN[sl], sl));
+  $('setupKota').innerHTML = KOTA.map(k => `<option ${k === setup.kota ? 'selected' : ''}>${k}</option>`).join('');
+  $('setupKota').onchange = () => { setup.kota = $('setupKota').value; simpanSetup(); };
   $('setupBox').hidden = false;
   document.body.style.overflow = 'hidden';
   requestAnimationFrame(gambarPratinjau);
@@ -412,7 +461,7 @@ $('formLogin').onsubmit = async e => {
 function openIntro() {
   const box = $('introBox');
   if (!box.hidden) return;
-  box.innerHTML = '<iframe id="introFrame" src="/intro/?embed=1&autostart=1" title="Opening cinematic TERRA NOVA" allow="autoplay; fullscreen" allowfullscreen></iframe>';
+  box.innerHTML = '<iframe id="introFrame" src="/intro/?embed=1&autostart=1" title="Opening cinematic TERRA GRANUMA" allow="autoplay; fullscreen" allowfullscreen></iframe>';
   box.hidden = false;
   document.body.style.overflow = 'hidden';
   $('introFrame').focus();
@@ -423,9 +472,9 @@ function closeIntro() {
 }
 let accepted = null;
 async function acceptCall() {
-  // character from the setup screen; city starts in Bandung (K1: can be changed later in the profile)
+  // character + city from the setup screen
   return postJSON('/aksi', { key: uuid(), aksi: 'terima', nama: (setup.nama || username || 'Penjaga Bumi').slice(0, 24), gender: setup.gender,
-    avatar: { baju: setup.baju, rambut: setup.rambut }, kota: 'Bandung' });
+    avatar: Object.fromEntries(TN_AVATAR.SLOT.map(sl => [sl, setup[sl]])), kota: setup.kota || 'Bandung' });
 }
 addEventListener('message', async e => {
   if (e.origin !== location.origin || !e.data) return;

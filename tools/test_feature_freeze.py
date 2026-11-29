@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 import server  # noqa: E402
 from engine import gameplay as G  # noqa: E402
+from engine import alun as A  # noqa: E402
 from engine.catalog import load_seed, resolve_machine_id  # noqa: E402
 from engine.gameplay import TITIK_DALAM, TITIK_LUAR, TITIK_POHON, road_y, settle_waktu  # noqa: E402
 
@@ -145,9 +146,17 @@ def main():
             if sim_s["sampah_sungai"]:
                 saw_spawn = True
         settle_waktu(sim_s, t_now + 10 * 75 + 120)
-        check("FF04", "River floating trash spawns & conserves missed mass to backlog",
-              saw_spawn and sim_s["backlog_tpa_g"] > 0,
-              f"saw_spawn={saw_spawn}, backlog={sim_s['backlog_tpa_g']}g")
+        hilir_g = sum(h["g"] for h in sim_s.get("hilir", []))
+        check("FF04", "River floating trash spawns & conserves missed mass (downstream pile, overflow to backlog)",
+              saw_spawn and hilir_g + sim_s["backlog_tpa_g"] > 0,
+              f"saw_spawn={saw_spawn}, hilir={hilir_g}g, backlog={sim_s['backlog_tpa_g']}g")
+        # Deploy1 #6: a downstream pile of BANJIR_AMBANG pieces floods the road; picking pieces lowers it again
+        fs = json.loads(json.dumps(s)); fs["hilir"] = [{"id": f"hx{i}", "jenis": "botol", "g": 300, "t": 0} for i in range(G.BANJIR_AMBANG)]
+        banjir_on = G.ringkasan_ekstra(fs, time.time())["banjir"]
+        masuk0 = fs["total_masuk_g"]
+        G.aksi(fs, {"aksi": "pungut_hilir", "id": "hx0"}, time.time())
+        check("FF04", "Deploy1 Downstream pile >= threshold floods the road; picking a piece clears it and conserves mass",
+              banjir_on and not G.ringkasan_ekstra(fs, time.time())["banjir"] and fs["total_masuk_g"] == masuk0 + 300)
 
         # FF05: Realistic transport + actual node fraction preservation
         st, raw, _, _ = req("POST", "/aksi", {"key": str(uuid.uuid4()), "aksi": "angkut_node", "node": "pasar", "gram": 10000, "_test_eta": 0})
@@ -222,7 +231,85 @@ def main():
         st_rf, _, _, _ = req("POST", "/aksi", {"key": str(uuid.uuid4()), "aksi": "pindah_mesin", "uid": "starter-kompos", "x": 900, "y": 140})
         check("FF13", "E3 Non-solar item cannot be placed on the roof", st_rf == 400)
         st_fc, _, _, _ = req("POST", "/aksi", {"key": str(uuid.uuid4()), "aksi": "pindah_mesin", "uid": "starter-kompos", "x": 1150, "y": 556})
-        check("FF13", "E3 Item cannot straddle the yard fence", st_fc == 400)
+        check("FF13", "Deploy1 Fence removed: the old fence line is free land now", st_fc == 200)
+        st_pk, _, _, _ = req("POST", "/aksi", {"key": str(uuid.uuid4()), "aksi": "pindah_mesin", "uid": "starter-kompos", "x": 650, "y": 480})
+        st_gp, _, _, _ = req("POST", "/aksi", {"key": str(uuid.uuid4()), "aksi": "pindah_mesin", "uid": "starter-kompos", "x": 840, "y": 500})
+        check("FF13", "Deploy1 Items cannot block the truck parking spot or the gapura passage", st_pk == 400 and st_gp == 400)
+        st_r1, raw_r1, _, _ = req("POST", "/aksi", {"key": str(uuid.uuid4()), "aksi": "putar_mesin", "uid": "starter-kompos", "arah": "kanan"})
+        st_r2, raw_r2, _, _ = req("POST", "/aksi", {"key": str(uuid.uuid4()), "aksi": "putar_mesin", "uid": "starter-kompos", "arah": "kiri"})
+        st_r3, _, _, _ = req("POST", "/aksi", {"key": str(uuid.uuid4()), "aksi": "putar_mesin", "uid": "starter-kompos", "arah": "atas"})
+        arah1 = next(m for m in json.loads(raw_r1)["state"]["machines_owned"] if m["uid"] == "starter-kompos").get("arah")
+        arah2 = next(m for m in json.loads(raw_r2)["state"]["machines_owned"] if m["uid"] == "starter-kompos").get("arah")
+        check("FF13", "Deploy3 Placed items rotate left/right in quarter steps (stored on the server)", st_r1 == 200 and arah1 == 1 and arah2 == 0 and st_r3 == 400)
+        sp = {"sesi_mulai": 1000.0}
+        check("FF04", "Deploy3 New litter appears less often after 30 min of continuous play (100% -> 35% at 60 min)",
+              G.faktor_spawn(sp, 1000 + 29 * 60) == 1.0 and 0.6 < G.faktor_spawn(sp, 1000 + 45 * 60) < 0.7 and abs(G.faktor_spawn(sp, 1000 + 90 * 60) - 0.35) < 1e-9)
+        # ---- Evaluasi setelah deploy 4
+        t4 = time.time()
+        def baru4():
+            x = G.state_awal(); G.tata_ulang_mesin(x); x["diterima"] = True; x["waktu"] = t4; return x
+        k4 = baru4(); k4["hilir"] = [{"id": i} for i in range(G.BANJIR_AMBANG)]; k4["sesi_terakhir"] = t4
+        G.settle_waktu(k4, t4 + 600); naik = k4["karma"]
+        k4["waktu"] = t4 + 600; G.settle_waktu(k4, t4 + 600 + 86400); offline = k4["karma"]
+        k4["hilir"] = []; G.aksi(k4, {"aksi": "serah_b3"}, t4) if k4["b3_g"] >= 10000 else None
+        k4["organik_g"] = 4000; G.aksi(k4, {"aksi": "olah_kompos"}, t4 + 86400)
+        check("FF04", "Deploy4 Karma rises from leaked waste only during active play, falls with recovery, God needs <= 25%",
+              naik > 0.5 and offline == naik and k4["karma"] < naik and "karma_25" in G.hitung_gsg(k4)["checks"]
+              and not any(x["k"] in ("banjir", "hilir") for x in G.ringkasan_ekstra(k4, t4)["karma_sumber"]))
+        b4 = baru4(); b4["b3_g"] = 6000
+        try:
+            G.aksi(b4, {"aksi": "serah_b3"}, t4); kecil = True
+        except ValueError:
+            kecil = False
+        aman_kecil = G.b3_aman(b4)
+        b4["b3_g"] = 12000; G.aksi(b4, {"aksi": "serah_b3"}, t4)
+        masih = b4["b3_g"]; G.settle_waktu(b4, t4 + G.B3_DATANG_DETIK + 1)
+        check("FF07", "Deploy4 B3 officer collects only from 10 kg; B3 leaves when the officer reaches the warehouse",
+              not kecil and aman_kecil and masih == 12000 and b4["b3_g"] == 0 and b4["b3_serah_g"] == 12000 and b4["b3_jemput"]["diambil"])
+        p4 = baru4(); p4["koin"] = 1_000_000
+        G.aksi(p4, {"aksi": "beli_petak"}, t4)
+        pos0 = list(p4["petak"][0]["pos"])
+        G.aksi(p4, {"aksi": "pindah_petak", "i": 0, "x": 1200, "y": 560}, t4)
+        try:
+            G.aksi(p4, {"aksi": "pindah_petak", "i": 0, "x": 900, "y": 250}, t4); salah_p = True
+        except ValueError:
+            salah_p = False
+        check("FF13", "Deploy4 Bought garden plots get a free spot and can be moved; blocked spots are refused",
+              pos0 == [1490, 440] and p4["petak"][0]["pos"] == [1200, 560] and not salah_p)
+        r4 = baru4(); r4["residu_g"] = 3000; r4["plastik_g"] = 5000; r4["koin"] = 100_000
+        def massa4(x):
+            return G.gudang_terpakai_g(x) + x["uap_terkendali_g"] + x["terjual_g"] + x["b3_serah_g"]
+        m0 = massa4(r4); res0 = r4["residu_g"]
+        G.aksi(r4, {"aksi": "buat_kreasi", "jenis": "batako"}, t4); G.aksi(r4, {"aksi": "buat_kreasi", "jenis": "kursi_plastik"}, t4)
+        m1 = massa4(r4)
+        G.aksi(r4, {"aksi": "pasang_benda", "jenis": "kursi_plastik"}, t4)
+        u4 = r4["benda"][0]["uid"]
+        G.aksi(r4, {"aksi": "simpan_benda", "uid": u4}, t4)
+        try:
+            G.aksi(r4, {"aksi": "buat_kreasi", "jenis": "batako"}, t4); tanpa_bahan = True
+        except ValueError:
+            tanpa_bahan = False
+        r4["kreasi"]["kursi_plastik"] = 2
+        jual_ok = A.barang_sah("kreasi:kursi_plastik") and A.stok(r4, "kreasi:kursi_plastik") == 10000 and A.harga_pasar("kreasi:kursi_plastik", 5000) == G.KREASI["kursi_plastik"]["ref"]
+        try:
+            A.cek_tawaran(r4, "kreasi:kursi_plastik", 2500, 0); setengah = True
+        except ValueError:
+            setengah = False
+        check("FF26", "Deploy4 Transformasi Sampah: residue/plastic -> products (mass kept), placed & stored, sold per piece in a booth",
+              res0 - r4["residu_g"] == 3000 and m1 == m0 and r4["kreasi"].get("batako") == 1 and not r4["benda"] and not tanpa_bahan and jual_ok and not setengah)
+        q4 = baru4(); q4["pot_g"] = 900; q4["benih_map"]["CR01"] = 1
+        G.aksi(q4, {"aksi": "pasang_benda", "jenis": "pot"}, t4)
+        uq = q4["benda"][0]["uid"]; pot_sisa = q4["pot_g"]
+        G.aksi(q4, {"aksi": "tanam_pot", "uid": uq, "crop_id": "CR01"}, t4)
+        try:
+            G.aksi(q4, {"aksi": "simpan_benda", "uid": uq}, t4); simpan_isi = True
+        except ValueError:
+            simpan_isi = False
+        q4["waktu"] = t4; G.settle_waktu(q4, t4 + 60)
+        G.aksi(q4, {"aksi": "pindah_benda", "uid": uq, "x": 470, "y": 520}, t4 + 60)
+        G.aksi(q4, {"aksi": "panen_pot", "uid": uq}, t4 + 60)
+        check("FF15", "Deploy4 Recycled pot from the warehouse is placed, moved and used for micro planting (faster, half yield)",
+              pot_sisa == 50 and not simpan_isi and q4["benda"][0]["pos"] == [470, 520] and q4["panen_map"].get("CR01") == G.get_crop("CR01")["hasil_g"] // 2)
         gts_meta = json.loads(raw_ok)["meta"]["gt_missions"]
         check("FF10", "K1 Mission cards carry measurable progress, lock reason and suggestion",
               all("nilai" in m for m in gts_meta) and gts_meta[2].get("kunci") is not None and "saran" not in gts_meta[3])
@@ -230,6 +317,11 @@ def main():
         ms = json.loads(raw_ms)
         check("FF24", "K1 Static meta (mission texts/targets, land geometry) served once via /meta-statis",
               st_ms == 200 and len(ms["misi_def"]["GT03"]["labels"]) == 3 and bool(ms["misi_def"]["GT04"]["saran"]) and "pagar" in ms["tata_lahan"])
+        isp = ms.get("info_sampah", {})
+        check("FF05", "Deploy1 Pickup popup data: every waste kind has a storage target; mixed bags carry a 100% composition",
+              set(isp) == set(G.JENIS_SAMPAH) and all(v["simpan"] for v in isp.values())
+              and sum(isp["kantong"]["komposisi"].values()) == 100 and sum(isp["kemasan"]["komposisi"].values()) == 100
+              and isp["botol"]["komposisi"] is None and isp["kantong"]["komposisi"] == G.KOMPOSISI_KANTONG)
         check("FF03", "K1 Server messages use Indonesian thousands separator", "450.000" in json.loads(raw)["pesan"] and "450,000" not in json.loads(raw)["pesan"])
         check("FF13", "E3 Card data lists in-game effect of owned items", "efek" in json.loads(raw_ok)["meta"]["info_mesin"]["DRE-001"])
         st_sell, raw_sell, _, _ = req("POST", "/aksi", {"key": str(uuid.uuid4()), "aksi": "jual_mesin_bekas", "uid": uid_solar})
@@ -282,6 +374,45 @@ def main():
         check("FF25", "B9 Quote with list id returns 4xx JSON", st == 400)
         st, d = req2("POST", "/admin/config", {"updates": {"price_multiplier": 0.5}, "reason": "serang"})
         check("FF25", "B1 Non-admin player cannot publish global config (403)", st == 403)
+
+        # Deploy2 #3 + Deploy3 #8-12: Alun-alun Bersama — presence, booths, public profile, checkout (atomic, GC only)
+        def st_db(user):
+            with sqlite3.connect(server.DB_PATH) as db:
+                aid = db.execute("SELECT id FROM akun WHERE username=?", (user,)).fetchone()[0]
+                return aid, json.loads(db.execute("SELECT data FROM pemain_akun WHERE akun_id=?", (aid,)).fetchone()[0])
+        def tulis_db(aid, data):
+            with sqlite3.connect(server.DB_PATH) as db:
+                db.execute("UPDATE pemain_akun SET data=? WHERE akun_id=?", (json.dumps(data), aid))
+        aid_j, sj = st_db("ff_tester"); sj["kompos_g"] = 6000; sj.setdefault("panen_map", {})["CR01"] = 800; tulis_db(aid_j, sj)
+        server.PROFIL_CACHE.clear()
+        st_pasar, _, _, _ = req("POST", "/alun/jual", {"barang": "benih", "gram": 1000, "harga": 100})
+        st_mahal, _, _, _ = req("POST", "/alun/jual", {"barang": "kompos", "gram": 1000, "harga": 10_000_001})
+        st_j1, _, _, _ = req("POST", "/alun/jual", {"barang": "kompos", "gram": 5000, "harga": 17500})
+        st_j2, _, _, _ = req("POST", "/alun/jual", {"barang": "panen:CR01", "gram": 500, "harga": 0})
+        st_tk, _, _, _ = req("POST", "/alun/toko", {"nama": "Lapak <b>Uji</b>", "buka": True, "x": 900, "y": 560})
+        req("POST", "/alun/hadir", {"x": 900, "y": 600})
+        st_h2, d_h2 = req2("POST", "/alun/hadir", {"x": 700, "y": 650})
+        tk = [t for t in d_h2.get("toko", []) if t["penjual"] == aid_j]
+        check("FF26", "Deploy3 Booth: market goods refused, any price 0..10M GC, booth listed with a sanitised name; seller shown as booth",
+              st_pasar == 400 and st_mahal == 400 and st_j1 == 200 and st_j2 == 200 and st_tk == 200 and len(tk) == 1
+              and "<" not in tk[0]["nama_toko"] and tk[0]["jumlah"] == 2 and not any(p["id"] == aid_j for p in d_h2["pemain"]))
+        st_pf, d_pf = req2("GET", "/alun/profil?id=%d" % aid_j)
+        check("FF26", "Deploy2 Public profile hides username, e-mail and balance",
+              st_pf == 200 and "ff_tester" not in json.dumps(d_pf) and "koin" not in d_pf["profil"] and "@" not in json.dumps(d_pf))
+        ids = [b["id"] for b in d_pf["barang"]]
+        aid_b, sb0 = st_db("ff_biasa"); _, sj0 = st_db("ff_tester")
+        st_b, d_b = req2("POST", "/alun/beli", {"ids": ids})
+        _, sb1 = st_db("ff_biasa"); _, sj1 = st_db("ff_tester")
+        st_b2, _ = req2("POST", "/alun/beli", {"ids": ids})
+        req("POST", "/alun/jual", {"barang": "kompos", "gram": 1000, "harga": 3500})
+        own = [b["id"] for b in json.loads(req("POST", "/alun/hadir", {"x": 900, "y": 600})[1])["barang_saya"]]
+        st_own, _, _, _ = req("POST", "/alun/beli", {"ids": own})
+        check("FF26", "Deploy3 Checkout of 2 items (kompos + free harvest) is atomic: goods & 17.500 GC move, mass conserved, no double or self purchase",
+              st_b == 200 and sb1["kompos_g"] - sb0["kompos_g"] == 5000 and sb1["panen_map"].get("CR01", 0) - sb0.get("panen_map", {}).get("CR01", 0) == 500
+              and sj0["kompos_g"] - sj1["kompos_g"] == 5000 and sj0["panen_map"]["CR01"] - sj1["panen_map"]["CR01"] == 500
+              and sb0["koin"] - sb1["koin"] == 17500 and sj1["koin"] - sj0["koin"] == 17500
+              and sj1["terjual_g"] - sj0["terjual_g"] == 5500 and sb1["total_masuk_g"] - sb0["total_masuk_g"] == 5500
+              and st_b2 == 400 and st_own == 400)
         st, d = req2("GET", "/admin/config")
         check("FF25", "B1 Non-admin GET hides audit log & reports is_admin=false", st == 200 and d["is_admin"] is False and d["audit"] == [])
 
@@ -342,7 +473,22 @@ def main():
         except ValueError:
             ganti = False
         check("FF01", "E4 Character setup stores gender + jacket/hair colour; gender cannot be changed later",
-              ka["avatar"] == {"baju": "biru", "rambut": "pirang"} and ka["gender"] == "wanita" and not ganti)
+              {k: ka["avatar"][k] for k in ("baju", "rambut")} == {"baju": "biru", "rambut": "pirang"} and ka["gender"] == "wanita" and not ganti)
+        # Evaluasi setelah deploy 1 #1: city + jacket/shirt/shoes/hair (12 colours) + skin (5) chosen at setup; missing slots = sprite default
+        check("FF01", "Deploy1 Unset appearance slots fall back to the sprite's own colours",
+              ka["avatar"].get("kaos") == "krem" and ka["avatar"].get("sepatu") == "coklat" and ka["avatar"].get("kulit") == "kuning_langsat")
+        kb = G.state_awal()
+        G.aksi(kb, {"aksi": "terima", "nama": "Uji2", "gender": "pria", "kota": "Surabaya",
+                    "avatar": {"baju": "navy", "kaos": "hitam", "sepatu": "putih", "rambut": "merah_muda", "kulit": "gelap"}}, tk0)
+        check("FF01", "Deploy1 Setup stores city + all 5 appearance slots; 12 colours per slot, 5 skin tones",
+              kb["kota"] == "Surabaya" and kb["avatar"] == {"baju": "navy", "kaos": "hitam", "sepatu": "putih", "rambut": "merah_muda", "kulit": "gelap"}
+              and all(len(G.AVATAR_ALLOW[k]) == 12 for k in ("baju", "kaos", "sepatu", "rambut")) and len(G.AVATAR_ALLOW["kulit"]) == 5)
+        G.aksi(kb, {"aksi": "ganti_papan", "lambang": "ikan"}, tk0)
+        try:
+            G.aksi(kb, {"aksi": "ganti_papan", "lambang": "<img>"}, tk0); papan_bebas = True
+        except ValueError:
+            papan_bebas = False
+        check("FF01", "Deploy1 Yard name board takes an emblem from the fixed list only (no free images)", kb["papan_lambang"] == "ikan" and not papan_bebas)
         try:
             G.aksi(G.state_awal(), {"aksi": "terima", "nama": "X", "gender": "pria", "kota": "Bandung", "avatar": {"baju": "emas"}}, tk0); salah = True
         except ValueError:

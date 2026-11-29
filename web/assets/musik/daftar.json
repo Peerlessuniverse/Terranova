@@ -1,13 +1,5 @@
 {
- "tema": [
-  {
-   "id": "terra_nova",
-   "judul": "Terra Nova",
-   "artis": "Ukolabs",
-   "src": "/assets/musik/tema_terra_nova.m4a",
-   "durasi": 271
-  }
- ],
+ "tema": [],
  "latar": [
   {
    "id": "morning_on_the_hill",
