@@ -15,12 +15,14 @@
     rambut: { coklat: '#6b4024', hitam: '#231c18', pirang: '#d9b25a', merah: '#a8382a', coklat_muda: '#a06a3c', abu: '#8e8e8e',
       putih: '#e6e2da', biru: '#3a62c4', ungu: '#7a48b8', hijau: '#3f8a4a', merah_muda: '#e06a9c', oranye: '#e07a2a' },
     kulit: { kuning_langsat: '#f2b98a', terang: '#f8d2b4', sawo_matang: '#d0915c', coklat: '#a5683e', gelap: '#6e4428' },
+    celana: { abu_tua: '#3a3c42', hitam: '#1f2024', navy: '#22305c', jeans: '#3b5b8c', biru: '#2f6fc0', coklat: '#6e4a2c',
+      khaki: '#b39b6c', krem: '#d9cfae', hijau_army: '#4b5a32', abu: '#8a8f96', marun: '#7a2630', putih: '#e8e6df' },
   };
   const NAMA = k => k.replace('_', ' ').replace(/^./, c => c.toUpperCase());
   Object.values(PILIHAN).forEach(p => Object.keys(p).forEach(k => { p[k] = { sw: p[k], nama: NAMA(k) }; }));
   const SLOT = Object.keys(PILIHAN);
   // average lightness of each part in the original sprite: a pixel keeps its offset from this when recoloured
-  const REF_L = { baju: 0.40, kaos: 0.78, sepatu: 0.28, rambut: 0.25, kulit: 0.68 };
+  const REF_L = { baju: 0.40, kaos: 0.78, sepatu: 0.28, rambut: 0.25, kulit: 0.68, celana: 0.22 };
 
   function rgb2hsl(r, g, b) {
     r /= 255; g /= 255; b /= 255;
@@ -39,7 +41,7 @@
   }
   const hex2hsl = hx => rgb2hsl(parseInt(hx.slice(1, 3), 16), parseInt(hx.slice(3, 5), 16), parseInt(hx.slice(5, 7), 16));
 
-  // which part a pixel belongs to (by colour + height in the sprite); null = leave untouched (pants, goggles, outline)
+  // which part a pixel belongs to (by colour + height in the sprite); null = leave untouched (goggles, outline)
   function bagian(H, S, L, yr, gender) {
     if (L < 0.06) return null;                                                        // outline
     const atas = yr < (gender === 'wanita' ? 0.5 : 0.36);
@@ -48,6 +50,7 @@
     if (H >= 5 && H <= 40 && S >= 0.28 && L >= 0.5) return 'kulit';                   // face, neck, hands
     if (yr > 0.3 && yr < 0.86 && H >= 40 && H < 80 && S >= 0.08 && S <= 0.6 && L >= 0.55) return 'kaos';   // pale shirt
     if (H >= 80 && H < 170 && S > 0.18 && L < 0.8) return 'baju';                     // green jacket
+    if (yr > 0.58 && yr < 0.9 && S < 0.2 && L >= 0.07 && L < 0.45) return 'celana';     // dark grey trousers
     if (H >= 0 && H <= 45 && L < 0.5) {
       if (atas && S > 0.12 && L < 0.42) return 'rambut';
       if (yr > 0.84 && S > 0.08) return 'sepatu';

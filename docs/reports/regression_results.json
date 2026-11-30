@@ -2,8 +2,8 @@
   "passed": 101,
   "failed": 0,
   "total": 101,
-  "p95_ms": 33.81,
-  "snapshot_bytes": 19939,
+  "p95_ms": 42.63,
+  "snapshot_bytes": 20000,
   "results": [
     {
       "ff": "FF01",
@@ -99,7 +99,7 @@
       "ff": "FF04",
       "status": "PASS",
       "name": "River floating trash spawns & conserves missed mass (downstream pile, overflow to backlog)",
-      "detail": "saw_spawn=True, hilir=3550g, backlog=0g"
+      "detail": "saw_spawn=True, hilir=2740g, backlog=0g"
     },
     {
       "ff": "FF04",
@@ -464,7 +464,7 @@
     {
       "ff": "FF01",
       "status": "PASS",
-      "name": "Deploy1 Setup stores city + all 5 appearance slots; 12 colours per slot, 5 skin tones",
+      "name": "Setup stores city + all 6 appearance slots (incl. trousers); 12 colours per slot, 5 skin tones",
       "detail": ""
     },
     {
@@ -590,7 +590,7 @@
     {
       "ff": "FF24",
       "status": "PASS",
-      "name": "Perf: API p95=33.8ms (<=500ms), shell_gz=93.0KB (<=250KB), snapshot=19.5KB (<=20KB)",
+      "name": "Perf: API p95=42.6ms (<=500ms), shell_gz=93.2KB (<=250KB), snapshot=19.5KB (<=20KB)",
       "detail": ""
     },
     {

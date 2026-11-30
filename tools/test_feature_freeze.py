@@ -479,10 +479,10 @@ def main():
               ka["avatar"].get("kaos") == "krem" and ka["avatar"].get("sepatu") == "coklat" and ka["avatar"].get("kulit") == "kuning_langsat")
         kb = G.state_awal()
         G.aksi(kb, {"aksi": "terima", "nama": "Uji2", "gender": "pria", "kota": "Surabaya",
-                    "avatar": {"baju": "navy", "kaos": "hitam", "sepatu": "putih", "rambut": "merah_muda", "kulit": "gelap"}}, tk0)
-        check("FF01", "Deploy1 Setup stores city + all 5 appearance slots; 12 colours per slot, 5 skin tones",
-              kb["kota"] == "Surabaya" and kb["avatar"] == {"baju": "navy", "kaos": "hitam", "sepatu": "putih", "rambut": "merah_muda", "kulit": "gelap"}
-              and all(len(G.AVATAR_ALLOW[k]) == 12 for k in ("baju", "kaos", "sepatu", "rambut")) and len(G.AVATAR_ALLOW["kulit"]) == 5)
+                    "avatar": {"baju": "navy", "kaos": "hitam", "sepatu": "putih", "rambut": "merah_muda", "kulit": "gelap", "celana": "jeans"}}, tk0)
+        check("FF01", "Setup stores city + all 6 appearance slots (incl. trousers); 12 colours per slot, 5 skin tones",
+              kb["kota"] == "Surabaya" and kb["avatar"] == {"baju": "navy", "kaos": "hitam", "sepatu": "putih", "rambut": "merah_muda", "kulit": "gelap", "celana": "jeans"}
+              and all(len(G.AVATAR_ALLOW[k]) == 12 for k in ("baju", "kaos", "sepatu", "rambut", "celana")) and len(G.AVATAR_ALLOW["kulit"]) == 5)
         G.aksi(kb, {"aksi": "ganti_papan", "lambang": "ikan"}, tk0)
         try:
             G.aksi(kb, {"aksi": "ganti_papan", "lambang": "<img>"}, tk0); papan_bebas = True

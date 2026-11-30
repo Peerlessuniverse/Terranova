@@ -37,6 +37,7 @@ AVATAR_ALLOW = {
     "sepatu": ("coklat", "hitam", "putih", "abu", "merah", "biru", "navy", "hijau", "kuning", "oranye", "ungu", "merah_muda"),
     "rambut": ("coklat", "hitam", "pirang", "merah", "coklat_muda", "abu", "putih", "biru", "ungu", "hijau", "merah_muda", "oranye"),
     "kulit": ("kuning_langsat", "terang", "sawo_matang", "coklat", "gelap"),
+    "celana": ('abu_tua', 'hitam', 'navy', 'jeans', 'biru', 'coklat', 'khaki', 'krem', 'hijau_army', 'abu', 'marun', 'putih'),   # added 30 Nov: trousers colour
 }
 
 # Papan nama lahan di samping gapura: pemain memilih lambang (tanpa unggah gambar bebas di beta publik)
