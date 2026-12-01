@@ -93,7 +93,7 @@ def query_catalog(kind="all", category="", search="", page=1, per_page=24, only_
                     continue
             elif cat and cat not in m["category"].lower() and cat != m["domain"]:
                 continue
-            if only_active and m["status"] != "active":
+            if only_active and m["harga_gc"] <= 0:   # Evaluasi 30 Nov #5: "buyable" = has a price
                 continue
             if q and q not in m["id"].lower() and q not in m["canonical_id"].lower() and q not in m["nama"].lower() and q not in m["fungsi"].lower():
                 continue
@@ -192,9 +192,8 @@ def make_quote(item_kind, item_id, side, qty, kini=None, price_mult=1.0):
         m = get_machine(cid)
         if not m:
             raise ValueError(f"Mesin {item_id} tidak ditemukan di katalog.")
-        if m["status"] != "active":
-            raise ValueError(f"{m['nama']} ({cid}) berstatus {m['status']} — hanya untuk dipelajari, belum dibuka untuk transaksi.")
-        if m["harga_gc"] <= 0 and side == "buy":
+        # Evaluasi 30 Nov #5: every machine sold in the market can be bought; only price-0 starter/reference items cannot
+        if m["harga_gc"] <= 0 and side in ("buy", "rent"):
             raise ValueError(f"{m['nama']} adalah aset starter/referensi, bukan item jual-beli.")
         if side == "buy":
             net_gc = int(round(m["harga_gc"] * price_mult))

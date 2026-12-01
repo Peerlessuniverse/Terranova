@@ -76,8 +76,8 @@ def main():
         st, raw, _, _ = req("POST", "/aksi", {"key": k1, "aksi": "terima", "nama": "FF Tester", "gender": "wanita", "kota": "Bandung"})
         d = json.loads(raw)
         s = d["state"]
-        check("FF01", "Starter realistic_v1 = 1.000.000 GC, 500 kg, 3 seeds (2 CR01 + 1 CR02)",
-              st == 200 and s["koin"] == 1_000_000 and s["gudang_kap_g"] == 500_000 and s["benih_map"] == {"CR01": 2, "CR02": 1})
+        check("FF01", "Starter realistic_v1 = 1.000.000 GC, 100 kg warehouse (Evaluasi 30 Nov #2), 3 seeds (2 CR01 + 1 CR02)",
+              st == 200 and s["koin"] == 1_000_000 and s["gudang_kap_g"] == 100_000 and s["benih_map"] == {"CR01": 2, "CR02": 1})
         st2, raw2, _, _ = req("POST", "/aksi", {"key": k1, "aksi": "terima", "nama": "FF Tester", "gender": "wanita", "kota": "Bandung"})
         check("FF01", "Idempotent replay grant once", st2 == 200 and json.loads(raw2)["state"]["koin"] == 1_000_000)
 
@@ -107,8 +107,8 @@ def main():
         # Verify locked machine rejected on buy
         st, _, _, _ = req("POST", "/aksi", {"key": str(uuid.uuid4()), "aksi": "beli_mesin", "machine_id": "WTE-001"})
         check("FF02", "Educational risk machine WTE-001 rejected for purchase", st == 400)
-        st, _, _, _ = req("POST", "/aksi", {"key": str(uuid.uuid4()), "aksi": "beli_mesin", "machine_id": "HME-001"})
-        check("FF02", "Locked machine HME-001 rejected for purchase", st == 400)
+        st, raw, _, _ = req("POST", "/market/quote", {"kind": "machine", "id": "HME-001", "side": "buy"})
+        check("FF02", "Evaluasi 30 Nov #5: formerly locked machine HME-001 can now be quoted for purchase", st == 200 and json.loads(raw)["quote"]["net_gc"] > 0)
 
         # FF03: Quotes, hazardous rejected, nonnegative balance
         st, raw, _, _ = req("POST", "/market/quote", {"kind": "machine", "id": "DRE-001", "side": "buy", "qty": 1})
@@ -430,7 +430,11 @@ def main():
         st, _ = aksi2(aksi="klaim_pr", id="PR10")
         check("FF25", "B5 Audit spam cannot unlock PR10", ok_spam and st == 400)
 
+        st_sb, _ = aksi2(aksi="sandbox_topup", sku="TOPUP_CIVILIZATION")
+        check("FF27", "Evaluasi 30 Nov #4: sandbox GC store refused for non-admin accounts", st_sb == 403)
+        server.ADMIN_USERS = {"ff_tester", "ff_biasa"}
         aksi2(aksi="sandbox_topup", sku="TOPUP_CIVILIZATION")
+        server.ADMIN_USERS = {"ff_tester"}
         st, d = aksi2(aksi="beli_mesin", machine_id="DRE-077")
         cap_beli = d["state"]["energy"]["battery_cap_wh"]
         uid = d["state"]["machines_owned"][-1]["uid"]
@@ -607,12 +611,54 @@ def main():
         check("FF24", f"Perf: API p95={p95:.1f}ms (<=500ms), shell_gz={shell_gz/1024:.1f}KB (<=250KB), snapshot={snapshot_bytes/1024:.1f}KB (<=20KB)",
               p95 <= 500 and shell_gz <= 250 * 1024 and snapshot_bytes <= 20 * 1024)
 
+        # Mitra Hijau sponsor slots: admin only, logo validated, max 100 at once, ends automatically
+        import base64, sqlite3 as _sq
+        from engine import sponsor as SP
+        png = "data:image/png;base64," + base64.b64encode(bytes([137, 80, 78, 71, 13, 10, 26, 10]) + bytes(64)).decode()
+        st_bad, _, _, _ = req("POST", "/admin/sponsor/tambah", {"nama": "PT Uji", "paket": "bulanan", "logo": "data:image/svg+xml;base64,PHN2Zz4="})
+        st_ok, raw_ok, _, _ = req("POST", "/admin/sponsor/tambah", {"nama": "PT Hijau Lestari", "paket": "triwulan", "url": "https://contoh.co.id", "logo": png})
+        st_url, _, _, _ = req("POST", "/admin/sponsor/tambah", {"nama": "PT Jahat", "paket": "bulanan", "url": "javascript:alert(1)", "logo": png})
+        st_pub, raw_pub, _, _ = req("GET", "/sponsor")
+        pub = json.loads(raw_pub)["items"]
+        st_lg, raw_lg, _, _ = req("GET", pub[0]["logo"]) if pub else (0, b"", 0, 0)
+        st_non = req2("POST", "/admin/sponsor/tambah", {"nama": "PT Nyusup", "paket": "bulanan", "logo": png})[0]
+        check("FF28", "Sponsor: SVG / javascript: refused, admin adds a slot, public list + logo served, non-admin refused",
+              st_bad == 400 and st_ok == 200 and st_url == 400 and st_pub == 200 and len(pub) == 1 and pub[0]["baliho"] and st_lg == 200 and st_non == 403)
+        with _sq.connect(server.DB_PATH) as dbs:
+            t0 = time.time()
+            for i in range(99):
+                SP.tambah(dbs, {"nama": f"PT Slot {i}", "paket": "bulanan", "logo": png}, t0)
+            try:
+                SP.tambah(dbs, {"nama": "PT Ke-101", "paket": "bulanan", "logo": png}, t0); penuh = False
+            except ValueError:
+                penuh = True
+            aktif_nanti = len(SP.daftar_publik(dbs, t0 + 31 * 86400))   # monthly slots ended, the quarterly one remains
+            bisa_lagi = SP.slot_terpakai(dbs, t0 + 31 * 86400) < SP.SPONSOR_MAKS
+            dbs.execute("DELETE FROM sponsor")
+        check("FF28", "Sponsor: max 100 companies at once; slots end automatically and free up", penuh and aktif_nanti == 1 and bisa_lagi)
+
+        # Evaluasi 30 Nov #3: empty Vitality blocks heavy work; resting restores it up to 50 %
+        sv = G.state_awal(1_000_000)
+        sv["diterima"] = True
+        sv["vitality"] = 0
+        t0 = time.time()
+        sv["vit_t"] = t0
+        try:
+            G.aksi(sv, {"aksi": "pilah"}, t0)
+            diblok = False
+        except ValueError as e:
+            diblok = "kelelahan" in str(e)
+        G.pulih_istirahat(sv, t0 + 10 * G.VIT_PULIH_DETIK)
+        v10 = sv["vitality"]
+        G.pulih_istirahat(sv, t0 + 500 * G.VIT_PULIH_DETIK)
+        check("FF27", "Vitality 0 blocks heavy work; rest +1 per 3 min, capped at 50%", diblok and v10 == 10 and sv["vitality"] == G.VIT_PULIH_MAKS)
+
         # JS syntax checks
         for f in ["web/landing.html", "web/index.html"]:
             txt = (ROOT / f).read_text(encoding="utf-8")
             m = re.findall(r"<script>(.*?)</script>", txt, re.S)
             with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as tf:
-                tf.write(m[-1]); p = tf.name
+                tf.write(";\n".join("{\n" + x + "\n}" for x in m)); p = tf.name
             r = subprocess.run(["node", "--check", p], capture_output=True, text=True)
             Path(p).unlink()
             check("FF24", f"JS syntax OK: {f}", r.returncode == 0, r.stderr.strip())

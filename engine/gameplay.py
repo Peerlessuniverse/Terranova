@@ -605,7 +605,7 @@ def efek_mesin(cid):
     else:
         out.append("🏗️ Bekerja selama terpasang di lahan (disimpan di gudang = tidak bekerja); bisa diseret ke posisi lain")
     if not (cid in DRES_WATT or cid in BATTERY_CAP_WH or cid in ("WTE-002", "WTE-015") or cid in MESIN_TIDAK_DIPASANG or cid in nyata or cid in KOMPOS_BATCH_G):
-        out.append("📘 Belum menambah produksi otomatis: alat koleksi & edukasi proses daur ulang")
+        out.append("📘 Belum menambah produksi otomatis: alat koleksi & edukasi proses daur ulang (efek produksinya menyusul)")
     if ((get_machine(cid) or {}).get("f_stage", 1)) >= 3:
         out.append("⚠️ Skala industri (F3+): memengaruhi evaluasi Gaia's Chosen")
     return out
@@ -622,6 +622,7 @@ HARGA_PRODUK_REALISTIS = {
 
 HARGA_PETAK_REALISTIS = (150_000, 300_000, 500_000)
 HARGA_GUDANG_REALISTIS = (350_000, 750_000)
+GUDANG_AWAL_G = 100_000          # Evaluasi 30 Nov #2: start with 100 kg (was 500 kg); expand via upgrades & racks
 
 # Sandbox Top-Up Packages (GME v1.0, local sandbox ONLY, no real money!)
 SANDBOX_TOPUP_PACKAGES = [
@@ -708,7 +709,7 @@ def state_awal(starter_gc=1_000_000):
         "karma": 0.0,
         "tier": "Awaken",
         "tier_idx": 0,
-        "gudang_kap_g": 500_000,
+        "gudang_kap_g": GUDANG_AWAL_G,
         # Raw material inventory (grams)
         "campuran_g": 0,
         "campuran_fraksi": {f: 0 for f in FRAKSI},
@@ -907,9 +908,35 @@ def vitality_multiplier(s):
     return 0.60 + (v / 100.0) * 0.50
 
 
-def drain_vitality(s, amount):
+# Evaluasi 30 Nov #3: an empty Vitality now matters. Below VIT_LELAH the character walks slowly (client);
+# at 0 % the player is exhausted and cannot do heavy manual work (pick up, sort, process, haul) until they eat or rest.
+# Resting restores +1 % every VIT_PULIH_DETIK up to VIT_PULIH_MAKS (also while offline), so nobody gets stuck without money.
+VIT_LELAH = 20
+VIT_PULIH_DETIK, VIT_PULIH_MAKS = 180, 50
+
+
+def drain_vitality(s, amount, kini=None):
     """Vitality drains ONLY on active manual actions, never offline, never causes death/asset loss."""
-    s["vitality"] = max(5, int(s.get("vitality", 100)) - int(amount))
+    s["vitality"] = max(0, int(s.get("vitality", 100)) - int(amount))
+    s["vit_t"] = kini or time.time()   # resting starts again after every effort
+
+
+def perlu_tenaga(s):
+    perlu(int(s.get("vitality", 100)) > 0,
+          "😵 Kamu kelelahan (Vitalitas 0%). Makan di Warung Sehat, konsumsi hasil panen, atau istirahat sebentar: "
+          f"tenaga pulih +1% tiap {VIT_PULIH_DETIK // 60} menit hingga {VIT_PULIH_MAKS}%.")
+
+
+def pulih_istirahat(s, kini):
+    v = int(s.get("vitality", 100))
+    t = s.get("vit_t") or kini
+    if v >= VIT_PULIH_MAKS:
+        s["vit_t"] = kini
+        return
+    n = int((kini - t) // VIT_PULIH_DETIK)
+    if n > 0:
+        s["vitality"] = min(VIT_PULIH_MAKS, v + n)
+        s["vit_t"] = t + n * VIT_PULIH_DETIK
 
 
 def push_celebration(s, ctype, title, subtitle, priority, kini, ikon=None):
@@ -1339,6 +1366,8 @@ def settle_waktu(s, kini):
     jatuh_kendaraan(s, kini)
     jatuh_sungai(s, kini)
 
+    pulih_istirahat(s, kini)
+
     # 2b. B3 officer pickup (deploy 4 #6)
     selesai_jemput_b3(s, kini)
     if s.get("b3_jemput") and kini >= s["b3_jemput"]["t_selesai"] + 5:
@@ -1719,6 +1748,7 @@ def aksi(s, payload, kini, cfg=None):
 
     # ---- Pickup wild litter
     if nama == "pungut":
+        perlu_tenaga(s)
         sid = str(payload.get("id", ""))
         item = next((t for t in s["sampah_liar"] if t["id"] == sid), None)
         perlu(item is not None, "Sampah itu sudah dipungut.")
@@ -1747,7 +1777,7 @@ def aksi(s, payload, kini, cfg=None):
             s["stat"]["pungut_dalam"] += 1
         if (item["x"], item["y"]) in TITIK_SUNGAI:
             s["stat"]["sungai"] += 1
-        drain_vitality(s, 1)
+        drain_vitality(s, 1, kini)
         update_wealth_and_milestones(s, kini)
         tujuan ="Area Pilah (perlu dipilah)" if kunci == "campuran_g" else "gudang"
         ubah_karma(s, -KARMA_TURUN["pungut"])
@@ -1755,6 +1785,7 @@ def aksi(s, payload, kini, cfg=None):
 
     # ---- Pickup floating river trash (safe bank access, no B3)
     if nama == "pungut_hilir":
+        perlu_tenaga(s)
         hid = str(payload.get("id", ""))
         ev = next((e for e in s.get("hilir", []) if e["id"] == hid), None)
         perlu(ev is not None, "Tumpukan itu sudah dibersihkan.")
@@ -1772,13 +1803,14 @@ def aksi(s, payload, kini, cfg=None):
         s["stat"]["sungai_apung"] += 1
         s["stat"]["pungut"] += 1
         s["poin"] += 5
-        drain_vitality(s, 1)
+        drain_vitality(s, 1, kini)
         update_wealth_and_milestones(s, kini)
         surut = banjir_sebelum and len(s["hilir"]) < BANJIR_AMBANG
         ubah_karma(s, -KARMA_TURUN["pungut_hilir"])
         return f"{LABEL_SAMPAH[ev['jenis']]} ({ev['g']} g) diangkat dari hilir sungai." + (" Air mulai surut, jalan tidak banjir lagi!" if surut else "")
 
     if nama == "pungut_sungai":
+        perlu_tenaga(s)
         rid = str(payload.get("id", ""))
         ev = next((e for e in s.get("sampah_sungai", []) if e["id"] == rid), None)
         perlu(ev is not None, "Sampah sungai sudah hanyut ke hilir atau sudah diambil.")
@@ -1804,7 +1836,7 @@ def aksi(s, payload, kini, cfg=None):
         s["stat"]["sungai_apung"] += 1
         s["stat"]["pungut"] += 1
         s["poin"] += 5
-        drain_vitality(s, 1)
+        drain_vitality(s, 1, kini)
         update_wealth_and_milestones(s, kini)
         ubah_karma(s, -KARMA_TURUN["pungut_sungai"])
         return f"{LABEL_SAMPAH[ev['jenis']]} ({ev['g']} g) diamankan dari tepi sungai (+{reward_gc} GC)."
@@ -1847,6 +1879,7 @@ def aksi(s, payload, kini, cfg=None):
 
     # ---- Realistic Transport (WCS + 5 Nodes + TR01-05)
     if nama in ("angkut_node", "angkut"):
+        perlu_tenaga(s)
         perlu(s["job"] is None, "Gerobak sedang beroperasi. Terima kargo terlebih dahulu.")
         node_id = payload.get("node", "pasar")
         perlu(node_id in NODE_TEMPLATE, "Sumber sampah tidak dikenal.")
@@ -1928,6 +1961,7 @@ def aksi(s, payload, kini, cfg=None):
 
     # ---- DLE claim (§28)
     if nama == "ambil_dle":
+        perlu_tenaga(s)
         ev_id = payload.get("event_id", "")
         ev = next((e for e in s["dle_events"] if e["id"] == ev_id and e["status"] == "available"), None)
         perlu(ev is not None, "Insiden sudah dibersihkan atau kedaluwarsa.")
@@ -1949,11 +1983,12 @@ def aksi(s, payload, kini, cfg=None):
         if ev["anchor"] == "river_bank":
             s["stat"]["sungai"] += 1
         s["poin"] += 15
-        drain_vitality(s, 2)
+        drain_vitality(s, 2, kini)
         return f"+{ev['mass_g']} g material dari {ev['judul']} masuk gudang (+15 Poin Misi)."
 
     # ---- Sorting 6 fractions (uses REAL accumulated node composition!)
     if nama == "pilah":
+        perlu_tenaga(s)
         perlu(s["campuran_g"] >= 1000, "Belum ada bahan campuran di area pilah (minimal 1 kg).")
         batch_g = min(kap_pilah(s), s["campuran_g"])
         tot_cf = sum(s["campuran_fraksi"].values())
@@ -1978,13 +2013,14 @@ def aksi(s, payload, kini, cfg=None):
             if bagian[f] > 0 and f not in s["stat"]["fraksi_terpilah"]:
                 s["stat"]["fraksi_terpilah"].append(f)
         catat_batch(s)
-        drain_vitality(s, 2)
+        drain_vitality(s, 2, kini)
         record_clean_day(s, kini)
         ubah_karma(s, -KARMA_TURUN["pilah"])
         return f"Dipilah {batch_g} g sesuai komposisi asal → {bagian['organik']}g organik, {bagian['plastik']}g plastik, {bagian['kertas']}g kertas, {bagian['logam_kaca']}g logam/kaca, {bagian['residu']}g residu, {bagian['B3']}g B3."
 
     # ---- Processing: Compost, Plastic Pellet, Plastic Pot
     if nama in ("olah", "olah_kompos"):
+        perlu_tenaga(s)
         kap = kap_kompos(s)
         perlu(kap > 0, "Belum ada komposter terpasang. Buka Menu → Lahan & Alat lalu tampilkan Tong Komposter di lahan.")
         perlu(s["organik_g"] >= 2000, "Perlu minimal 2 kg bahan organik.")
@@ -2001,11 +2037,12 @@ def aksi(s, payload, kini, cfg=None):
             s["stat"]["resep_dipakai"].append("kompos")
         s["poin"] += int(round(40 * vitality_multiplier(s)))
         ubah_karma(s, -KARMA_TURUN["olah"])
-        drain_vitality(s, 2)
+        drain_vitality(s, 2, kini)
         record_clean_day(s, kini)
         return f"{masuk:,} g organik → {masuk // 2:,} g kompos, {masuk * 9 // 20:,} g uap/air, {masuk // 20:,} g residu (catatan gudang cocok)."
 
     if nama in ("daur", "kreasi"):
+        perlu_tenaga(s)
         perlu(s["plastik_g"] >= 1000, "Perlu minimal 1 kg plastik terpilah.")
         cacah = alat_aktif(s).get("MCH-044", 0) > 0
         kg = min(PENCACAH_BATCH_G if cacah else 1000, s["plastik_g"]) // 1000
@@ -2023,7 +2060,7 @@ def aksi(s, payload, kini, cfg=None):
             s["stat"]["resep_dipakai"].append(nama)
         s["poin"] += int(round(60 * vitality_multiplier(s)))
         ubah_karma(s, -KARMA_TURUN["olah"])
-        drain_vitality(s, 2)
+        drain_vitality(s, 2, kini)
         record_clean_day(s, kini)
         label = "pot daur ulang" if nama == "kreasi" else "pelet plastik"
         return f"{kg * 1000:,} g plastik → {hasil:,} g {label}, {uap:,} g terkendali, {sisa:,} g residu" + (" (pencacah aktif)." if cacah else ".")
@@ -2148,7 +2185,7 @@ def aksi(s, payload, kini, cfg=None):
         s["stok_langka"] = sum(v for k, v in s["benih_map"].items() if get_crop(k)["rare"])
         # detik_total lets the client draw every growth bar at the same size, filling at the crop's own speed
         pt.update(ditanam=True, tanaman=crop["nama"], tanaman_id=cid, detik=float(crop["detik"]), detik_total=float(crop["detik"]), dipupuk=False)
-        drain_vitality(s, 1)
+        drain_vitality(s, 1, kini)
         return f"Menanam {crop['nama']} (matang dalam {crop['detik']} detik uji)."
 
     if nama == "pupuk":
@@ -2184,7 +2221,7 @@ def aksi(s, payload, kini, cfg=None):
             s["stok_langka"] = sum(v for k, v in s["benih_map"].items() if get_crop(k)["rare"])
             extra = " Misi Siklus Pertama Gaia selesai! Benih langka Romanesco terbuka."
         pt.update(ditanam=False, tanaman="", tanaman_id="", detik=0.0, dipupuk=False)
-        drain_vitality(s, 1)
+        drain_vitality(s, 1, kini)
         return f"Panen {crop['hasil_g']} g {crop['nama']} masuk gudang.{extra}"
 
     # ---- Food & Vitality Consumption

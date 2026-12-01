@@ -163,10 +163,75 @@
   }
 
   const admFb = { data: null, yakin: null };
+  // Mitra Hijau (sponsor slots, 1 Dec 2026): public list for the game + admin manager
+  const spon = { pub: null, adm: null, yakin: null, t: 0 };
+  async function loadSponsor(paksa) {
+    if (!paksa && spon.pub && Date.now() - spon.t < 300000) return spon.pub;
+    spon.t = Date.now();
+    try { const r = await fetch('/sponsor', { credentials: 'same-origin' }); spon.pub = r.ok ? (await r.json()).items : []; } catch (e) { spon.pub = spon.pub || []; }
+    window.renderSheet && window.renderSheet();
+    return spon.pub;
+  }
+  async function loadSponsorAdmin() {
+    const r = await fetch('/admin/sponsor', { credentials: 'same-origin' });
+    spon.adm = r.ok ? await r.json() : { items: [], terpakai: 0, maks: 100, paket: {} };
+    window.renderSheet && window.renderSheet();
+  }
+  const tglPendek = t => new Date(t * 1000).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+  function bacaLogo(file) {
+    return new Promise((ok, gagal) => {
+      if (!file) return gagal(new Error('Pilih berkas logo.'));
+      if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return gagal(new Error('Logo harus PNG, JPG, atau WebP.'));
+      const img = new Image(), url = URL.createObjectURL(file);
+      img.onload = () => {   // shrink to max 512 px wide so the upload stays small
+        const k = Math.min(1, 512 / img.naturalWidth, 256 / img.naturalHeight);
+        const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+        let d = c.toDataURL('image/webp', 0.9); if (!d.startsWith('data:image/webp')) d = c.toDataURL('image/png');
+        ok(d);
+      };
+      img.onerror = () => gagal(new Error('Berkas logo tidak bisa dibaca.'));
+      img.src = url;
+    });
+  }
   async function loadAdminFeedback() {
     const r = await fetch('/admin/feedback', { credentials: 'same-origin' });
     admFb.data = r.ok ? await r.json() : { items: [], total: 0 };
     window.renderSheet && window.renderSheet();
+  }
+  function sponsorAdmin() {
+    if (!spon.adm) { loadSponsorAdmin(); return '<h4 class="sh-sub">🤝 Mitra Hijau</h4><p class="sh-note">Memuat…</p>'; }
+    const A = spon.adm, P = A.paket || {};
+    const opsi = Object.entries(P).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
+    const inp = 'background:#0b1d14;border:1px solid #4d7a5c;border-radius:8px;padding:6px;width:100%';
+    const warna = { aktif: '#5fbf6a', terjadwal: '#e0b040', berakhir: '#8a8f96' };
+    return `<h4 class="sh-sub">🤝 Mitra Hijau · ${A.terpakai} / ${A.maks} slot terpakai</h4>
+      <p class="sh-note">Pembayaran sponsor dilakukan di luar game (invoice/transfer ke pemilik). Di sini hanya mengatur tayangan logo. Logo hilang otomatis saat masa tayang berakhir.</p>
+      <div class="card-box"><b>➕ Tambah sponsor</b>
+        <input id="spNama" maxlength="60" placeholder="Nama perusahaan" style="${inp}">
+        <input id="spTag" maxlength="90" placeholder="Tagline singkat (opsional)" style="${inp}">
+        <input id="spUrl" maxlength="200" placeholder="https://situs-perusahaan.com (opsional)" style="${inp}">
+        <div class="menu-row" style="margin:0"><select id="spPaket" style="${inp};flex:1">${opsi}</select>
+          <input id="spMulai" type="date" value="${new Date().toISOString().slice(0, 10)}" style="${inp};flex:1"></div>
+        <small>Logo PNG/JPG/WebP (otomatis dikecilkan). Paket Triwulan ke atas juga tampil di baliho Alun-alun.</small>
+        <input id="spLogo" type="file" accept="image/png,image/jpeg,image/webp" style="${inp}">
+        <button type="button" class="act hint" id="spTambah" ${A.terpakai >= A.maks ? 'disabled' : ''}>${A.terpakai >= A.maks ? 'Slot penuh' : '💾 Simpan sponsor'}</button></div>
+      ${A.items.length ? `<div class="grid">${A.items.map(x => `<div class="card-box spon-card">
+        <img src="${esc(x.logo)}" alt=""><b>${esc(x.nama)}</b>
+        <small><span style="color:${warna[x.status]}">● ${x.status}</span> · ${esc(P[x.paket] || x.paket)}</small>
+        <small>${tglPendek(x.mulai)} – ${tglPendek(x.selesai)}${x.status !== 'berakhir' ? ` · sisa ${x.sisa_hari} hari` : ''}</small>
+        <div class="menu-row" style="margin:0"><select data-sppaket="${x.id}" style="${inp};flex:1">${opsi}</select><button type="button" data-spperpanjang="${x.id}">⏩ Perpanjang</button></div>
+        <div class="menu-row" style="margin:0">${x.status !== 'berakhir' ? `<button type="button" data-sphenti="${x.id}">⏹️ Hentikan</button>` : ''}
+          <button type="button" class="${spon.yakin === x.id ? 'warn' : ''}" data-sphapus="${x.id}">${spon.yakin === x.id ? '⚠️ Yakin hapus? Ketuk lagi' : '🗑️ Hapus'}</button></div></div>`).join('')}</div>`
+        : '<p class="sh-note">Belum ada sponsor.</p>'}`;
+  }
+  async function kirimSponsor(jalan, body) {
+    const st = document.getElementById('status');
+    const res = await fetch('/admin/sponsor/' + jalan, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(body) });
+    const j = await res.json().catch(() => ({}));
+    if (st) st.textContent = j.pesan || (res.ok ? 'Tersimpan.' : 'Gagal.');
+    spon.yakin = null; loadSponsorAdmin(); loadSponsor(true);
+    return res.ok;
   }
   async function loadFeedback() {
     const r = await fetch('/feedback', { credentials: 'same-origin' });
@@ -252,7 +317,7 @@
       const stats = (d && d.stats) || meta.catalog_stats || {};
       const listHtml = !d ? '<p class="sh-note">Memuat katalog canonical…</p>' : d.items.map(it => {
         if (it.catalog_kind === 'machine') {
-          const isAct = it.status === 'active';
+          const isAct = it.harga_gc > 0;   // Evaluasi 30 Nov #5: everything with a price can be bought
           const img = window.TN_MESIN ? window.TN_MESIN.ikon(it.nama, it.category) : '';
           return `<div class="card-box alat-card ${isAct ? '' : 'locked-box'}">
             <div class="alat-top"><img src="${img}" alt=""><div><b>${esc(it.nama)}</b>
@@ -263,7 +328,7 @@
             ${isAct && it.harga_gc > 0 ? `<div class="menu-row" style="margin-top:4px">
               <button class="act" data-a="beli_mesin" data-mid="${esc(it.id)}" data-harga="${it.harga_gc}" data-nama="${esc(it.nama)}">🛒 Beli<small>${/angkut/i.test((it.efek || [])[0] || '') ? 'Dipakai di menu Angkut' : 'Langsung tampil di lahan'}</small></button>
               <button class="act" data-a="sewa_mesin" data-mid="${esc(it.id)}" data-nama="${esc(it.nama)}">⏱️ Sewa 24 jam</button>
-            </div>` : `<small>🔒 ${it.status === 'active' ? 'Tidak dijual' : 'Belum dibuka (menunggu validasi resep)'} · hanya untuk dipelajari</small>`}
+            </div>` : `<small>📘 Aset starter / referensi · tidak diperjualbelikan</small>`}
           </div>`;
         }
         if (it.catalog_kind === 'material') {
@@ -288,7 +353,7 @@
       if (kios) return `<div class="sh-head">${back}<h3>${kios.judul}</h3>${closeBtn}</div>${kios.atas || ''}
         <div class="menu-row" style="margin:0 0 8px">
           <input id="catSearch" placeholder="Cari di kios ini…" value="${esc(catState.q)}" style="flex:2;min-width:140px;background:#0b1d14;border:1px solid #4d7a5c;border-radius:8px;padding:6px 10px">
-          ${kios.kind === 'machine' ? `<button type="button" id="catActiveOnly">${catState.active ? '✓ Yang bisa dibeli' : 'Semua (termasuk terkunci)'}</button>` : ''}
+          ${kios.kind === 'machine' ? `<button type="button" id="catActiveOnly">${catState.active ? '✓ Yang bisa dibeli' : 'Semua (termasuk referensi)'}</button>` : ''}
         </div>
         <div class="grid">${listHtml}</div>
         ${d && d.pages > 1 ? `<div class="menu-row"><button type="button" id="catPrev" ${d.page <= 1 ? 'disabled' : ''}>‹ Sebelumnya</button><button type="button" disabled>Hal ${d.page} / ${d.pages}</button><button type="button" id="catNext" ${d.page >= d.pages ? 'disabled' : ''}>Berikutnya ›</button></div>` : ''}`;
@@ -298,7 +363,7 @@
           <select id="catKind"><option value="machine" ${catState.kind === 'machine' ? 'selected' : ''}>Mesin &amp; Energi (307)</option><option value="material" ${catState.kind === 'material' ? 'selected' : ''}>Material &amp; Produk (282)</option><option value="crop" ${catState.kind === 'crop' ? 'selected' : ''}>Benih 15 Tanaman</option><option value="food" ${catState.kind === 'food' ? 'selected' : ''}>Pangan Pokok NPC</option></select>
           <input id="catSearch" placeholder="Cari nama / ID…" value="${esc(catState.q)}" style="flex:2;min-width:140px;background:#0b1d14;border:1px solid #4d7a5c;border-radius:8px;padding:6px 10px">
           ${d && (d.categories || []).length ? `<select id="catCat"><option value="">Semua kategori</option>${d.categories.map(c => `<option value="${esc(c)}" ${catState.cat === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>` : ''}
-          <button type="button" id="catActiveOnly">${catState.active ? '✓ Aktif saja' : 'Semua (termasuk terkunci)'}</button>
+          <button type="button" id="catActiveOnly">${catState.active ? '✓ Bisa dibeli saja' : 'Semua (termasuk referensi)'}</button>
         </div>
         <div class="grid">${listHtml}</div>
         ${d ? `<div class="menu-row"><button type="button" id="catPrev" ${d.page <= 1 ? 'disabled' : ''}>‹ Sebelumnya</button><button type="button" disabled>Hal ${d.page} / ${d.pages} (${d.total} item)</button><button type="button" id="catNext" ${d.page >= d.pages ? 'disabled' : ''}>Berikutnya ›</button></div>` : ''}`;
@@ -460,6 +525,7 @@
     }
 
     if (mode === 'sandbox_store') {
+      if (!window.TN_IS_ADMIN) return `<div class="sh-head">${back}<h3>🧪 Toko GC Sandbox</h3>${closeBtn}</div><p class="sh-note">Toko uji ini hanya untuk admin.</p>`;
       const pkgs = meta.sandbox_packages || [];
       return `<div class="sh-head">${back}<h3>🧪 Toko GC (SANDBOX LOKAL)</h3>${closeBtn}</div>
         <p class="sh-note"><b>Pay to Build, Play to Achieve:</b> Mode uji lokal tanpa uang nyata. Top-up sandbox hanya menambah GC ekonomi, <b>TIDAK</b> memberi XP, lencana, atau status God, dan menandai akun keluar dari jalur Self-Made provisional.</p>
@@ -477,6 +543,20 @@
           <div class="card-box"><b>Kemitraan &amp; Sponsor Edukasi</b><small>Label sponsor wajib jelas; sponsor tidak pernah memengaruhi fakta edukasi atau peringkat.</small>
             ${u.sponsor_contact_url ? `<a href="${esc(u.sponsor_contact_url)}" target="_blank" rel="noopener noreferrer"><button class="act">Hubungi Sponsor</button></a>` : '<button class="act" disabled>Segera Hadir (kontak belum diatur)</button>'}</div>
         </div>`;
+    }
+
+    if (mode === 'sponsor') {
+      if (!spon.pub) loadSponsor();
+      const L = spon.pub || [];
+      const kontak = (meta.support_urls || {}).sponsor_contact_url;
+      return `<div class="sh-head">${back}<h3>🤝 Mitra Hijau Terra Granuma</h3>${closeBtn}</div>
+        <p class="sh-note">Perusahaan dan lembaga yang mendukung gerakan pengelolaan sampah di Terra Granuma. Dukungan mitra tidak memberi keuntungan apa pun di dalam permainan.</p>
+        ${!spon.pub ? '<p class="sh-note">Memuat…</p>' : L.length ? `<div class="grid">${L.map(x => `<div class="card-box spon-card">
+          <img src="${esc(x.logo)}" alt="Logo ${esc(x.nama)}" loading="lazy"><b>${esc(x.nama)}</b>${x.tagline ? `<small>${esc(x.tagline)}</small>` : ''}
+          ${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="sponsored noopener noreferrer"><button type="button" class="act">🌐 Kunjungi</button></a>` : ''}</div>`).join('')}</div>`
+          : '<p class="sh-note">Belum ada Mitra Hijau. Slot terbatas untuk 100 perusahaan.</p>'}
+        <div class="card-box"><b>Ingin perusahaanmu tampil di sini?</b><small>Logo dan brand tampil di baliho Alun-alun, daftar Mitra Hijau, dan halaman depan selama masa kontrak. Slot terbatas: 100 perusahaan.</small>
+          ${kontak ? `<a href="${esc(kontak)}" target="_blank" rel="noopener noreferrer"><button type="button" class="act">📩 Hubungi Kami</button></a>` : '<small>Hubungi tim Sampahku.com.</small>'}</div>`;
     }
 
     if (mode === 'admin') {
@@ -507,6 +587,7 @@
           <a href="/ending" target="_blank" rel="noopener"><button type="button">🎬 Pratinjau Ending</button></a>
           ${c.version > 1 ? `<button type="button" id="admRollback" data-ver="${c.version - 1}">↩️ Rollback ke v${c.version - 1}</button>` : ''}
         </div>
+        ${sponsorAdmin()}
         ${kotakMasukan}
         ${d && d.audit ? `<h4 class="sh-sub">Audit Log Terbaru</h4>${d.audit.slice(0, 5).map(a => `<small style="display:block;color:var(--muted)">v${a.version} · ${esc(a.actor)} — ${esc(a.reason)}</small>`).join('')}` : ''}`;
     }
@@ -567,6 +648,25 @@
       loadAdminFeedback(); return;
     }
     if (b.dataset.card && window.TN_STATE) { exportCardPNG(window.TN_STATE, b.dataset.card); return; }
+    if (b.id === 'spTambah') {
+      const st = document.getElementById('status');
+      try {
+        const logo = await bacaLogo(document.getElementById('spLogo').files[0]);
+        const tgl = document.getElementById('spMulai').value;
+        const ok = await kirimSponsor('tambah', { nama: document.getElementById('spNama').value, tagline: document.getElementById('spTag').value,
+          url: document.getElementById('spUrl').value.trim(), paket: document.getElementById('spPaket').value,
+          mulai: tgl ? new Date(tgl + 'T00:00:00').getTime() / 1000 : null, logo });
+        if (!ok) return;
+      } catch (err) { if (st) st.textContent = err.message; }
+      return;
+    }
+    if (b.dataset.spperpanjang) { const id = Number(b.dataset.spperpanjang); const sel = document.querySelector(`[data-sppaket="${id}"]`); kirimSponsor('perpanjang', { id, paket: sel ? sel.value : '' }); return; }
+    if (b.dataset.sphenti) { kirimSponsor('hentikan', { id: Number(b.dataset.sphenti) }); return; }
+    if (b.dataset.sphapus) {
+      const id = Number(b.dataset.sphapus);
+      if (spon.yakin !== id) { spon.yakin = id; window.renderSheet && window.renderSheet(); return; }
+      kirimSponsor('hapus', { id }); return;
+    }
     if (b.id === 'admSave') {
       const res = await fetch('/admin/config', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -600,5 +700,5 @@
     }
   });
 
-  window.TN_FF = { esc, fmtGC, fmtKg, radio, bgm, renderFFSheet, loadCatalog, loadLeaderboard, loadAdmin, loadFeedback, exportCardPNG };
+  window.TN_FF = { esc, fmtGC, fmtKg, radio, bgm, renderFFSheet, loadCatalog, loadLeaderboard, loadAdmin, loadFeedback, exportCardPNG, loadSponsor, sponsor: spon };
 })();

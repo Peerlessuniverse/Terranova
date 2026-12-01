@@ -22,6 +22,7 @@ from pathlib import Path
 
 from engine.catalog import load_seed, make_quote, query_catalog
 from engine import alun as ALUN
+from engine import sponsor as SPONSOR
 from engine.gameplay import (
     DEFAULT_CONFIG,
     TITIK_DALAM,
@@ -575,6 +576,25 @@ class Layanan(BaseHTTPRequestHandler):
                     for r in db.execute("SELECT version, actor, reason, created_at FROM admin_audit ORDER BY id DESC LIMIT 15").fetchall()
                 ] if is_admin(akun) else []
             self.kirim_json({"config": get_active_config(), "audit": audits, "is_admin": is_admin(akun)})
+        elif jalan == "/sponsor":   # Mitra Hijau: active sponsor slots (public: landing page + game)
+            with sqlite3.connect(DB_PATH, timeout=10) as db:
+                self.kirim_json({"items": SPONSOR.daftar_publik(db)})
+        elif jalan.startswith("/sponsor/logo/"):
+            try:
+                sid = int(jalan.rsplit("/", 1)[1])
+            except ValueError:
+                return self.send_error(404)
+            with sqlite3.connect(DB_PATH, timeout=10) as db:
+                row = SPONSOR.logo(db, sid)
+            if not row:
+                return self.send_error(404)
+            self.kirim(bytes(row[0]), row[1], cache="public, max-age=86400")
+        elif jalan == "/admin/sponsor":
+            akun = self.akun()
+            if not is_admin(akun):
+                return self.kirim_json({"pesan": "Khusus akun admin."}, 403)
+            with sqlite3.connect(DB_PATH, timeout=10) as db:
+                self.kirim_json(SPONSOR.daftar_admin(db))
         elif jalan == "/admin/feedback":   # all players' feedback, newest first (admin only)
             akun = self.akun()
             if not is_admin(akun):
@@ -650,7 +670,12 @@ class Layanan(BaseHTTPRequestHandler):
         try:
             perlu("application/json" in self.headers.get("Content-Type", ""), "Permintaan tidak valid.")
             n = int(self.headers.get("Content-Length", "0"))
-            perlu(0 <= n <= 8192, "Ukuran permintaan tidak valid.")
+            if self.path == "/admin/sponsor/tambah":   # carries a logo: larger body, admins only (checked before reading)
+                if not is_admin(self.akun()):
+                    return self.kirim_json({"pesan": "Khusus akun admin."}, 403)
+                perlu(0 <= n <= 450_000, "Logo terlalu besar (maksimal 300 KB).")
+            else:
+                perlu(0 <= n <= 8192, "Ukuran permintaan tidak valid.")
             data = json.loads(self.rfile.read(n) or b"{}")
             perlu(isinstance(data, dict), "Permintaan tidak valid.")
 
@@ -704,6 +729,29 @@ class Layanan(BaseHTTPRequestHandler):
                     return self.kirim_json(alun_batal(akun["id"], int(data.get("id", 0))))
                 return self.kirim_json({"pesan": "Permintaan tidak valid."}, 404)
 
+            if self.path.startswith("/admin/sponsor/"):   # Mitra Hijau slots (owner only; payment happens outside the game)
+                if not is_admin(akun):
+                    return self.kirim_json({"pesan": "Khusus akun admin."}, 403)
+                aksi_sp = self.path.rsplit("/", 1)[1]
+                with sqlite3.connect(DB_PATH, timeout=10) as db:
+                    db.execute("BEGIN IMMEDIATE")
+                    if aksi_sp == "tambah":
+                        sid, nama, selesai = SPONSOR.tambah(db, data)
+                        pesan = f"Sponsor {nama} ditambahkan sampai {time.strftime('%d-%m-%Y', time.localtime(selesai))}."
+                    elif aksi_sp == "perpanjang":
+                        nama, selesai = SPONSOR.perpanjang(db, int(data.get("id", 0)), str(data.get("paket", "")))
+                        pesan = f"Sponsor {nama} diperpanjang sampai {time.strftime('%d-%m-%Y', time.localtime(selesai))}."
+                    elif aksi_sp == "hentikan":
+                        pesan = f"Tayangan sponsor {SPONSOR.hentikan(db, int(data.get('id', 0)))} dihentikan."
+                    elif aksi_sp == "hapus":
+                        pesan = f"Sponsor {SPONSOR.hapus(db, int(data.get('id', 0)))} dihapus."
+                    else:
+                        return self.kirim_json({"pesan": "Permintaan tidak valid."}, 404)
+                    ver = db.execute("SELECT COALESCE(MAX(version), 1) FROM config_version").fetchone()[0]
+                    db.execute("INSERT INTO admin_audit(version, actor, reason, created_at) VALUES(?,?,?,?)",
+                               (ver, akun["username"][:40], pesan[:200], time.time()))
+                return self.kirim_json({"ok": True, "pesan": pesan})
+
             if self.path == "/admin/feedback/hapus":   # Evaluasi setelah deploy 1 #3: admin can delete feedback
                 if not is_admin(akun):
                     return self.kirim_json({"pesan": "Khusus akun admin."}, 403)
@@ -731,6 +779,8 @@ class Layanan(BaseHTTPRequestHandler):
             perlu(self.path == "/aksi", "Permintaan tidak valid.")
             key = str(uuid.UUID(data["key"]))
             payload = {k: v for k, v in data.items() if k != "key"}
+            if payload.get("aksi") == "sandbox_topup" and not is_admin(akun):   # Evaluasi 30 Nov #4
+                return self.kirim_json({"pesan": "Toko GC Sandbox hanya untuk admin."}, 403)
             hasil = transaksi(akun["id"], payload, key)
             self.kirim_json(hasil)
         except (ValueError, TypeError, KeyError) as e:
@@ -762,6 +812,7 @@ def siapkan_db():
             " buka INTEGER NOT NULL DEFAULT 0, diperbarui REAL NOT NULL);"
             "CREATE TABLE IF NOT EXISTS feedback(id INTEGER PRIMARY KEY AUTOINCREMENT, akun_id INTEGER NOT NULL, category TEXT NOT NULL, rating INTEGER NOT NULL, message TEXT NOT NULL, consent INTEGER NOT NULL, created_at REAL NOT NULL);"
         )
+        db.executescript(SPONSOR.SKEMA)
         if not db.execute("SELECT 1 FROM config_version LIMIT 1").fetchone():
             db.execute("INSERT INTO config_version(version, data, created_at) VALUES(1, ?, ?)", (json.dumps(DEFAULT_CONFIG), time.time()))
             db.execute("INSERT INTO admin_audit(version, actor, reason, created_at) VALUES(1, 'system', 'initial feature freeze v1.0 seed', ?)", (time.time(),))

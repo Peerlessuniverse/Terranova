@@ -1,9 +1,9 @@
 {
-  "passed": 101,
+  "passed": 105,
   "failed": 0,
-  "total": 101,
-  "p95_ms": 42.63,
-  "snapshot_bytes": 20000,
+  "total": 105,
+  "p95_ms": 223.72,
+  "snapshot_bytes": 20203,
   "results": [
     {
       "ff": "FF01",
@@ -20,7 +20,7 @@
     {
       "ff": "FF01",
       "status": "PASS",
-      "name": "Starter realistic_v1 = 1.000.000 GC, 500 kg, 3 seeds (2 CR01 + 1 CR02)",
+      "name": "Starter realistic_v1 = 1.000.000 GC, 100 kg warehouse (Evaluasi 30 Nov #2), 3 seeds (2 CR01 + 1 CR02)",
       "detail": ""
     },
     {
@@ -74,7 +74,7 @@
     {
       "ff": "FF02",
       "status": "PASS",
-      "name": "Locked machine HME-001 rejected for purchase",
+      "name": "Evaluasi 30 Nov #5: formerly locked machine HME-001 can now be quoted for purchase",
       "detail": ""
     },
     {
@@ -99,7 +99,7 @@
       "ff": "FF04",
       "status": "PASS",
       "name": "River floating trash spawns & conserves missed mass (downstream pile, overflow to backlog)",
-      "detail": "saw_spawn=True, hilir=2740g, backlog=0g"
+      "detail": "saw_spawn=True, hilir=2140g, backlog=0g"
     },
     {
       "ff": "FF04",
@@ -420,6 +420,12 @@
       "detail": ""
     },
     {
+      "ff": "FF27",
+      "status": "PASS",
+      "name": "Evaluasi 30 Nov #4: sandbox GC store refused for non-admin accounts",
+      "detail": ""
+    },
+    {
       "ff": "FF25",
       "status": "PASS",
       "name": "B3 Selling LFP battery removes its capacity",
@@ -590,7 +596,25 @@
     {
       "ff": "FF24",
       "status": "PASS",
-      "name": "Perf: API p95=42.6ms (<=500ms), shell_gz=93.2KB (<=250KB), snapshot=19.5KB (<=20KB)",
+      "name": "Perf: API p95=223.7ms (<=500ms), shell_gz=96.9KB (<=250KB), snapshot=19.7KB (<=20KB)",
+      "detail": ""
+    },
+    {
+      "ff": "FF28",
+      "status": "PASS",
+      "name": "Sponsor: SVG / javascript: refused, admin adds a slot, public list + logo served, non-admin refused",
+      "detail": ""
+    },
+    {
+      "ff": "FF28",
+      "status": "PASS",
+      "name": "Sponsor: max 100 companies at once; slots end automatically and free up",
+      "detail": ""
+    },
+    {
+      "ff": "FF27",
+      "status": "PASS",
+      "name": "Vitality 0 blocks heavy work; rest +1 per 3 min, capped at 50%",
       "detail": ""
     },
     {
