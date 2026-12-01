@@ -225,6 +225,20 @@
           <button type="button" class="${spon.yakin === x.id ? 'warn' : ''}" data-sphapus="${x.id}">${spon.yakin === x.id ? '⚠️ Yakin hapus? Ketuk lagi' : '🗑️ Hapus'}</button></div></div>`).join('')}</div>`
         : '<p class="sh-note">Belum ada sponsor.</p>'}`;
   }
+  // blocked accounts (moderation): list + unblock; blocking itself is done from a player's profile or booth
+  const blk = { data: null };
+  async function loadBlokir() {
+    const r = await fetch('/admin/blokir', { credentials: 'same-origin' });
+    blk.data = r.ok ? (await r.json()).items : [];
+    window.renderSheet && window.renderSheet();
+  }
+  function blokirAdmin() {
+    if (!blk.data) { loadBlokir(); return ''; }
+    return `<h4 class="sh-sub">⛔ Akun Diblokir (${blk.data.length})</h4>
+      <p class="sh-note">Blokir dan tutup lapak dilakukan dari profil pemain atau booth di Alun-alun (bagian 🛠️ Moderasi admin).</p>
+      ${blk.data.length ? `<div class="grid">${blk.data.map(x => `<div class="card-box"><b>${esc(x.username)}</b><small>${x.alasan ? esc(x.alasan) + ' · ' : ''}oleh ${esc(x.oleh)} · ${tglPendek(x.waktu)}</small>
+        <button type="button" class="act" data-bukablokir="${x.id}">🔓 Buka blokir</button></div>`).join('')}</div>` : '<p class="sh-note">Tidak ada akun yang diblokir.</p>'}`;
+  }
   async function kirimSponsor(jalan, body) {
     const st = document.getElementById('status');
     const res = await fetch('/admin/sponsor/' + jalan, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(body) });
@@ -588,6 +602,7 @@
           ${c.version > 1 ? `<button type="button" id="admRollback" data-ver="${c.version - 1}">↩️ Rollback ke v${c.version - 1}</button>` : ''}
         </div>
         ${sponsorAdmin()}
+        ${blokirAdmin()}
         ${kotakMasukan}
         ${d && d.audit ? `<h4 class="sh-sub">Audit Log Terbaru</h4>${d.audit.slice(0, 5).map(a => `<small style="display:block;color:var(--muted)">v${a.version} · ${esc(a.actor)} — ${esc(a.reason)}</small>`).join('')}` : ''}`;
     }
@@ -648,6 +663,12 @@
       loadAdminFeedback(); return;
     }
     if (b.dataset.card && window.TN_STATE) { exportCardPNG(window.TN_STATE, b.dataset.card); return; }
+    if (b.dataset.bukablokir) {
+      const res = await fetch('/admin/buka_blokir', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ id: Number(b.dataset.bukablokir) }) });
+      const j = await res.json().catch(() => ({}));
+      const st = document.getElementById('status'); if (st) st.textContent = j.pesan || 'Selesai.';
+      loadBlokir(); return;
+    }
     if (b.id === 'spTambah') {
       const st = document.getElementById('status');
       try {

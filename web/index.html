@@ -572,7 +572,7 @@ button.link{min-height:0;padding:0 4px;background:none;border:none;color:var(--g
 <script src="/assets/tn_mesin.js?v=e4"></script>
 <script src="/assets/tn_suara.js?v=c1"></script>
 <script src="/assets/tn_istilah.js?v=2"></script>
-<script src="/assets/ff_modules.js?v=b1"></script>
+<script src="/assets/ff_modules.js?v=b2"></script>
 <script>
 const el = id => document.getElementById(id);
 const esc = s => (window.TN_FF ? window.TN_FF.esc(s) : String(s ?? ''));
@@ -757,6 +757,8 @@ const ALUN = { papan: { x: 1392, y: 372 }, beringin: { x: 810, y: 505, rx: 95, r
   area: [[226, 476], [470, 345], [833, 172], [1440, 522], [905, 790], [905, 900], [700, 900], [700, 790]] };
 const alunLain = new Map();            // id -> { x, y, tx, ty, nama, gender, avatar, tier, step, flip, back }
 let alunToko = [], tokoSaya = null, barangSaya = [], stokSaya = [], alunSaya = null;
+// 100-player preparation: light polls (own booth/stock only every 5th poll or while the booth panel is open) + rooms of 50
+let alunPollN = 0, alunLengkap = true, alunRuang = 1, alunRuangDaftar = [], alunRuangMaks = 50, alunMintaRuang = null;
 const alunProfil = {};
 const bolehAlun = (x, y) => { const b = ALUN.beringin; return inPoly(x, y, ALUN.area) && ((x - b.x) / b.rx) ** 2 + ((y - b.y) / b.ry) ** 2 > 1; };
 const boothSayaBuka = () => !!(tokoSaya && tokoSaya.buka);
@@ -769,7 +771,8 @@ function masukAlun() {
   Object.assign(pav, { x: 800, y: 890, path: [[800, 740]], onArrive: null });
   pcamX = 800; pcamY = 600;
   document.body.classList.add('di-pasar', 'di-alun');
-  el('pasarBar').innerHTML = '<button type="button" data-act="keluar_pasar">⬅ Lahan</button><b>🌳 Alun-alun Bersama</b><button type="button" data-open="lapakSaya">🏪 Lapak Saya</button><button type="button" data-open="infoLapak" aria-label="Cara membuka lapak">ℹ️</button>';
+  el('pasarBar').innerHTML = '<button type="button" data-act="keluar_pasar">⬅ Lahan</button><b>🌳 Alun-alun Bersama</b><button type="button" id="alunRuangBtn" data-open="ruangAlun" aria-label="Pilih ruang alun-alun">👥 Ruang 1</button><button type="button" data-open="lapakSaya">🏪 Lapak Saya</button><button type="button" data-open="infoLapak" aria-label="Cara membuka lapak">ℹ️</button>';
+  alunLengkap = true; alunPollN = 0;
   el('status').textContent = '🌳 Alun-alun Bersama: temui pemain lain, masuk ke booth mereka, atau buka lapakmu sendiri (🏪 Lapak Saya).';
   pollAlun(); clearInterval(alunTimer); alunTimer = setInterval(pollAlun, 2000);
   renderUI();
@@ -788,11 +791,19 @@ async function pollAlun() {
   if (scene !== 'alun' || document.hidden) return;
   const tuju = pav.path.length ? pav.path[pav.path.length - 1] : [pav.x, pav.y];
   try {
-    const r = await fetch('/alun/hadir', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ x: tuju[0], y: tuju[1] }) });
-    if (!r.ok) return;
+    const lengkap = alunLengkap || sheetMode === 'lapakSaya' || alunPollN % 5 === 0;
+    const body = { x: tuju[0], y: tuju[1], lengkap };
+    if (alunMintaRuang) body.ruang = alunMintaRuang;
+    alunPollN++;
+    const r = await fetch('/alun/hadir', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const d = await r.json();
+    if (alunMintaRuang) { el('status').textContent = r.ok ? `👥 Kamu pindah ke Alun-alun ${d.ruang}.` : (d.pesan || 'Gagal pindah ruang.'); alunMintaRuang = null; if (r.ok) alunLain.clear(); }
+    if (!r.ok) return;
     if (scene !== 'alun') return;
-    alunSaya = d.saya; alunToko = d.toko || []; tokoSaya = d.toko_saya; barangSaya = d.barang_saya || []; stokSaya = d.stok_saya || [];
+    alunSaya = d.saya; alunToko = d.toko || [];
+    if ('toko_saya' in d) { tokoSaya = d.toko_saya; barangSaya = d.barang_saya || []; stokSaya = d.stok_saya || []; alunLengkap = false; }
+    alunRuang = d.ruang || 1; alunRuangDaftar = d.ruang_daftar || []; alunRuangMaks = d.maks_ruang || 50;
+    const rb = el('alunRuangBtn'); if (rb) { const n = (alunRuangDaftar.find(x => x.no === alunRuang) || {}).isi || 1; rb.textContent = `👥 Ruang ${alunRuang} · ${n}/${alunRuangMaks}`; }
     if (boothSayaBuka()) { pav.path = []; pav.x = tokoSaya.x; pav.y = tokoSaya.y + 40; }
     const ada = new Set();
     for (const p of d.pemain || []) {
@@ -913,7 +924,7 @@ async function kirimAlun(jalan, body) {
     el('status').textContent = d.pesan || (r.ok ? 'Selesai.' : 'Gagal.');
     playSfx(jalan === 'beli' ? 'beli' : 'jual_x', r.ok);
     if (d.state) { state = d.state; meta = hidrasiMeta(d.meta); received = Date.now(); }
-    await pollAlun(); renderUI();
+    alunLengkap = true; await pollAlun(); renderUI();
     return { ok: r.ok, pesan: d.pesan };
   } catch { el('status').textContent = 'Koneksi terputus. Coba lagi.'; return { ok: false }; }
 }
@@ -938,6 +949,21 @@ function sheetInfoLapak(closeBtn) {
     ${scene === 'alun' ? `<h4 class="sh-sub">🎪 Booth yang sedang buka (${alunToko.length})</h4>
       <div class="grid">${alunToko.map(t => `<button type="button" class="act" data-kunjungi="${t.penjual}"><b>🏪 ${esc(t.nama_toko)}</b><small>${esc(t.nama_penjual)} · ${t.jumlah} barang</small></button>`).join('') || '<p class="sh-note">Belum ada booth yang buka. Jadilah yang pertama!</p>'}</div>`
       : `<div class="menu-row"><button type="button" class="act hint" data-tab="alun">🌳 Pergi ke Alun-alun Bersama</button></div>`}`;
+}
+// rooms 1..last occupied (or mine) plus one new empty room, so an empty Room 1 can still be chosen
+function daftarRuang() {
+  const isi = Object.fromEntries(alunRuangDaftar.map(x => [x.no, x.isi]));
+  const akhir = Math.max(alunRuang, ...alunRuangDaftar.map(x => x.no));
+  const L = Array.from({ length: akhir }, (_, i) => ({ no: i + 1, isi: isi[i + 1] || 0 }));
+  if (!L.some(x => x.no !== alunRuang && x.isi < alunRuangMaks)) L.push({ no: akhir + 1, isi: 0 });
+  return L;
+}
+function sheetRuangAlun(closeBtn) {   // room picker (rooms of 50 players)
+  return `<div class="sh-head"><h3>👥 Ruang Alun-alun</h3>${closeBtn}</div>
+    <h4 class="sh-sub">👥 Ruang Alun-alun (maks ${alunRuangMaks} pemain per ruang)</h4>
+      <p class="sh-note">Kamu di <b>Alun-alun ${alunRuang}</b>. Booth terlihat di semua ruang; pemain hanya bertemu pemain di ruang yang sama.</p>
+      <div class="menu-row">${daftarRuang().map(x =>
+        `<button type="button" data-ruangalun="${x.no}" ${x.no === alunRuang || x.isi >= alunRuangMaks ? 'disabled' : ''}>${x.no === alunRuang ? '📍 ' : ''}Ruang ${x.no} · ${x.isi}/${alunRuangMaks}</button>`).join('')}</div>`;
 }
 function sheetLapakSaya(s, closeBtn) {
   const buka = boothSayaBuka(), nama = (tokoSaya && tokoSaya.nama) || `Lapak ${s.nama || ''}`.slice(0, 24);
@@ -977,7 +1003,16 @@ function sheetOrang(id, closeBtn) {
       <div><b class="pname">${esc(p.nama)}</b><small>🏙️ ${esc(p.kota)} · Tier <b>${esc(p.tier)}</b> · 🍃 ${p.poin.toLocaleString('id-ID')} Poin Hijau</small>
       <small>🧤 ${p.pungut} sampah dipungut · 🪜 ${p.tier_naik} tier · ⭐ ${p.misi} misi</small>${p.quote ? `<small>“${esc(p.quote)}”</small>` : ''}</div></div>
     <p class="sh-note">${d.toko && d.toko.buka ? `🏪 Booth “${esc(d.toko.nama)}” sedang buka (${d.barang.length} barang).` : 'Pemain ini belum membuka booth.'}</p>
-    ${d.toko && d.toko.buka ? `<div class="menu-row"><button type="button" class="act hint" data-kunjungi="${id}">🏪 Masuk ke booth</button></div>` : ''}`;
+    ${d.toko && d.toko.buka ? `<div class="menu-row"><button type="button" class="act hint" data-kunjungi="${id}">🏪 Masuk ke booth</button></div>` : ''}
+    ${alatModerasi(id)}`;
+}
+// admin only: close someone's booth or block the account (server checks admin again)
+let moderYakin = null;
+function alatModerasi(id) {
+  if (!window.TN_IS_ADMIN || id === alunSaya) return '';
+  return `<div class="card-box" style="border-color:#c0564a"><b>🛠️ Moderasi admin</b>
+    <input id="moderAlasan" maxlength="120" placeholder="Alasan blokir (opsional)" style="background:#0b1d14;border:1px solid #4d7a5c;border-radius:8px;padding:6px;color:#fff">
+    <div class="menu-row" style="margin:0"><button type="button" data-moder="tutup_lapak:${id}">🚫 Tutup lapaknya</button><button type="button" data-moder="blokir:${id}">⛔ Blokir akun</button></div></div>`;
 }
 // ---- inside a booth: seller + goods list + checkout (Evaluasi setelah deploy 3 #10)
 const ruang = { id: null, pilih: new Set() };
@@ -1002,7 +1037,8 @@ function gambarRuang() {
       <span class="rt-ik">${IKON_BARANG(b.barang)}</span><span class="rt-nm"><b>${esc(b.nama)}</b><small>${fmtJml(b.barang, b.gram)} · pasar ±${b.harga_pasar.toLocaleString('id-ID')} GC</small></span><b class="rt-hg">${fmtHarga(b.harga)}</b></label>`).join('') || '<p class="sh-note">Booth ini sedang kosong.</p>'}</div>
     <div class="rt-total"><span>Total (${ruang.pilih.size} barang)</span><b>${fmtHarga(total)}</b></div>
     <small>Saldo kamu: ${(state ? state.koin : 0).toLocaleString('id-ID')} GC · pembayaran hanya dengan Gaia Coin</small>
-    <button type="button" class="act hint rt-beli" data-rtbeli="1" ${ruang.pilih.size && state && state.koin >= total ? '' : 'disabled'}>🛒 Beli · ${fmtHarga(total)}</button>`;
+    <button type="button" class="act hint rt-beli" data-rtbeli="1" ${ruang.pilih.size && state && state.koin >= total ? '' : 'disabled'}>🛒 Beli · ${fmtHarga(total)}</button>
+    ${alatModerasi(ruang.id)}`;
 }
 function kiosAktif(k) { return spr(k.spr).naturalWidth ? k.spr : k.alt; }
 function drawLapak(k) {   // procedural stall (only while the market illustration is not available)
@@ -1341,6 +1377,7 @@ function renderSheet() {
   window.TN_STATE = s;
   window.TN_SEND = send;
 
+  if (sheetMode === 'ruangAlun') { setSheetHTML(sh, sheetRuangAlun(closeBtn)); sh.hidden = false; el('shClose').onclick = () => { sheetMode = null; renderUI(); }; return; }
   if (sheetMode === 'lapakSaya' || sheetMode === 'infoLapak') { setSheetHTML(sh, sheetMode === 'lapakSaya' ? sheetLapakSaya(s, closeBtn) : sheetInfoLapak(closeBtn)); sh.hidden = false; el('shClose').onclick = () => { sheetMode = null; renderUI(); }; return; }
   if (sheetMode.startsWith('benda:')) { setSheetHTML(sh, sheetBenda(sheetMode.slice(6), s, closeBtn)); sh.hidden = false; el('shClose').onclick = () => { sheetMode = null; renderUI(); }; return; }
   if (sheetMode.startsWith('orang:')) { setSheetHTML(sh, sheetOrang(Number(sheetMode.slice(6)), closeBtn)); sh.hidden = false; el('shClose').onclick = () => { sheetMode = null; renderUI(); }; return; }
@@ -1735,6 +1772,16 @@ document.addEventListener('click', e => {
       if (t === 'kebun') walkTo(990, 492);
     }
     renderUI();
+    return;
+  }
+  if (btn.dataset.ruangalun) { alunMintaRuang = Number(btn.dataset.ruangalun); sheetMode = null; renderUI(); pollAlun(); return; }
+  if (btn.dataset.moder) {   // admin moderation from a profile / booth: tap twice to confirm
+    const [aksiM, idM] = btn.dataset.moder.split(':');
+    if (moderYakin !== btn.dataset.moder) { moderYakin = btn.dataset.moder; btn.textContent = '⚠️ Yakin? Ketuk lagi'; btn.classList.add('warn'); return; }
+    moderYakin = null;
+    const alasan = aksiM === 'blokir' ? ((el('moderAlasan') || {}).value || '') : '';
+    fetch('/admin/' + aksiM, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: Number(idM), alasan }) })
+      .then(r => r.json()).then(d => { el('status').textContent = d.pesan || 'Selesai.'; tutupRuang(); sheetMode = null; alunLengkap = true; pollAlun(); renderUI(); }).catch(() => {});
     return;
   }
   if (btn.dataset.kunjungi) {   // visit a booth from the info board / a profile

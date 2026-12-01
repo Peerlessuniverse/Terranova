@@ -1,9 +1,9 @@
 {
-  "passed": 105,
+  "passed": 107,
   "failed": 0,
-  "total": 105,
-  "p95_ms": 223.72,
-  "snapshot_bytes": 20203,
+  "total": 107,
+  "p95_ms": 98.2,
+  "snapshot_bytes": 19965,
   "results": [
     {
       "ff": "FF01",
@@ -99,7 +99,7 @@
       "ff": "FF04",
       "status": "PASS",
       "name": "River floating trash spawns & conserves missed mass (downstream pile, overflow to backlog)",
-      "detail": "saw_spawn=True, hilir=2140g, backlog=0g"
+      "detail": "saw_spawn=True, hilir=2710g, backlog=0g"
     },
     {
       "ff": "FF04",
@@ -596,7 +596,7 @@
     {
       "ff": "FF24",
       "status": "PASS",
-      "name": "Perf: API p95=223.7ms (<=500ms), shell_gz=96.9KB (<=250KB), snapshot=19.7KB (<=20KB)",
+      "name": "Perf: API p95=98.2ms (<=500ms), shell_gz=98.5KB (<=250KB), snapshot=19.5KB (<=20KB)",
       "detail": ""
     },
     {
@@ -609,6 +609,18 @@
       "ff": "FF28",
       "status": "PASS",
       "name": "Sponsor: max 100 companies at once; slots end automatically and free up",
+      "detail": ""
+    },
+    {
+      "ff": "FF29",
+      "status": "PASS",
+      "name": "Plaza: light poll skips own stock, full poll includes it; room 1 full (50) refuses, room 2 accepts",
+      "detail": ""
+    },
+    {
+      "ff": "FF29",
+      "status": "PASS",
+      "name": "Moderation: block ends session + refuses login; admins cannot be blocked; non-admin refused; unblock restores login",
       "detail": ""
     },
     {

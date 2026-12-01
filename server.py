@@ -95,16 +95,27 @@ def akun_dari_token(token):
     with sqlite3.connect(DB_PATH, timeout=10) as db:
         row = db.execute(
             "SELECT a.id, a.username FROM sesi s JOIN akun a ON a.id = s.akun_id "
-            "WHERE s.token = ? AND s.kedaluwarsa > ?",
+            "WHERE s.token = ? AND s.kedaluwarsa > ? AND a.id NOT IN (SELECT akun_id FROM blokir)",
             (hash_token(token), time.time()),
         ).fetchone()
     return {"id": row[0], "username": row[1]} if row else None
 
 
+DITERIMA_CACHE = {}   # akun_id -> time it was last confirmed "accepted" (saves parsing the whole state on every plaza poll)
+
+
 def sudah_diterima(akun_id):
+    t = DITERIMA_CACHE.get(akun_id)
+    if t and time.time() - t < 30:
+        return True
     with sqlite3.connect(DB_PATH, timeout=10) as db:
         row = db.execute("SELECT data FROM pemain_akun WHERE akun_id=?", (akun_id,)).fetchone()
-    return bool(row and json.loads(row[0]).get("diterima"))
+    ok = bool(row and json.loads(row[0]).get("diterima"))
+    if ok:
+        DITERIMA_CACHE[akun_id] = time.time()
+    else:
+        DITERIMA_CACHE.pop(akun_id, None)
+    return ok
 
 
 def get_active_config():
@@ -202,6 +213,8 @@ def masuk_akun(data, ip):
             with GAGAL_LOCK:
                 GAGAL_LOGIN.setdefault(ip, []).append(kini)
             raise ValueError("Nama pengguna/email atau kata sandi salah.")
+        bl = db.execute("SELECT alasan FROM blokir WHERE akun_id=?", (row[0],)).fetchone()
+        perlu(bl is None, "Akun ini diblokir admin" + (f": {bl[0]}" if bl and bl[0] else "") + ". Hubungi tim Terra Granuma bila ini keliru.")
         return {"id": row[0], "username": row[1]}, buat_sesi(db, row[0])
 
 
@@ -271,42 +284,83 @@ def barang_toko(db, penjual_id):
     return out
 
 
+TOKO_CACHE = {"t": 0.0, "data": []}   # open booths are the same for everyone: rebuilt at most every 3 s or after a change
+RUANG_MAKS = 50                        # players per plaza room; the 51st player gets "Alun-alun 2" (100-player preparation)
+
+
+def toko_berubah():
+    TOKO_CACHE["t"] = 0.0
+
+
 def daftar_toko(db):
-    """Open booths on the plaza (they stay while the owner is offline)."""
+    """Open booths on the plaza (they stay while the owner is offline). Shared by all rooms."""
+    kini = time.time()
+    if kini - TOKO_CACHE["t"] < 3:
+        return TOKO_CACHE["data"]
+    jumlah = dict(db.execute("SELECT penjual_id, COUNT(*) FROM lapak WHERE status='aktif' GROUP BY penjual_id").fetchall())
     out = []
-    for pid, nama, x, y in db.execute("SELECT penjual_id, nama, x, y FROM toko WHERE buka=1 ORDER BY diperbarui DESC LIMIT 40").fetchall():
+    for pid, nama, x, y in db.execute("SELECT penjual_id, nama, x, y FROM toko WHERE buka=1 AND penjual_id NOT IN (SELECT akun_id FROM blokir) "
+                                      "ORDER BY diperbarui DESC LIMIT 40").fetchall():
         pr = profil_cache(pid)
         if not pr:
             continue
-        n = db.execute("SELECT COUNT(*) FROM lapak WHERE status='aktif' AND penjual_id=?", (pid,)).fetchone()[0]
         out.append({"penjual": pid, "nama_toko": nama, "x": x, "y": y, "nama_penjual": pr["nama"], "lambang": pr["papan_lambang"],
-                    "gender": pr["gender"], "avatar": pr["avatar"], "jumlah": n})
+                    "gender": pr["gender"], "avatar": pr["avatar"], "jumlah": jumlah.get(pid, 0)})
+    TOKO_CACHE.update(t=kini, data=out)
     return out
 
 
-def alun_hadir(akun_id, x, y):
+def isi_ruang(kini):
+    """Players present per room (call with HADIR_LOCK held)."""
+    n = {}
+    for v in HADIR.values():
+        if kini - v["t"] <= ALUN.HADIR_DETIK:
+            n[v["ruang"]] = n.get(v["ruang"], 0) + 1
+    return n
+
+
+def alun_hadir(akun_id, x, y, lengkap=True, minta_ruang=None):
+    """Position update + what this player sees. Light by default; `lengkap` adds the player's own booth and stock
+    (the client asks for it on entry, while the booth panel is open, and every ~10 s)."""
     pr = profil_cache(akun_id)
     perlu(pr is not None, "Terima panggilan Gaia dahulu.")
     kini = time.time()
     with HADIR_LOCK:
-        HADIR[akun_id] = {"x": max(0, min(1600, int(x))), "y": max(0, min(900, int(y))), "t": kini}
         for k in [k for k, v in HADIR.items() if kini - v["t"] > ALUN.HADIR_DETIK * 4]:
             HADIR.pop(k, None)
-        aktif = [(k, dict(v)) for k, v in HADIR.items() if k != akun_id and kini - v["t"] <= ALUN.HADIR_DETIK]
+        lama = HADIR.get(akun_id)
+        isi = isi_ruang(kini)
+        if lama and kini - lama["t"] <= ALUN.HADIR_DETIK:
+            isi[lama["ruang"]] -= 1   # do not count myself when checking for space
+        ruang = lama["ruang"] if lama else None
+        if minta_ruang is not None:
+            mr = int(minta_ruang)
+            perlu(1 <= mr <= max(isi.keys() or [1]) + 1, "Ruang alun-alun tidak dikenal.")
+            perlu(isi.get(mr, 0) < RUANG_MAKS, f"Alun-alun {mr} sedang penuh ({RUANG_MAKS} pemain).")
+            ruang = mr
+        if ruang is None or (not lama and isi.get(ruang, 0) >= RUANG_MAKS):
+            ruang = next(r for r in range(1, 10_000) if isi.get(r, 0) < RUANG_MAKS)
+        HADIR[akun_id] = {"x": max(0, min(1600, int(x))), "y": max(0, min(900, int(y))), "t": kini, "ruang": ruang}
+        aktif = [(k, dict(v)) for k, v in HADIR.items() if k != akun_id and v["ruang"] == ruang and kini - v["t"] <= ALUN.HADIR_DETIK]
+        isi = isi_ruang(kini)
     with sqlite3.connect(DB_PATH, timeout=10) as db:
         toko = daftar_toko(db)
-        milik = db.execute("SELECT nama, x, y, buka FROM toko WHERE penjual_id=?", (akun_id,)).fetchone()
-        barang = barang_toko(db, akun_id)
+        if lengkap:
+            milik = db.execute("SELECT nama, x, y, buka FROM toko WHERE penjual_id=?", (akun_id,)).fetchone()
+            barang = barang_toko(db, akun_id)
     jaga = {t["penjual"] for t in toko}
     pemain = []
     for k, v in aktif:
         p = profil_cache(k)
         if p and k not in jaga:   # a seller with an open booth is shown as the booth
             pemain.append({"id": k, "x": v["x"], "y": v["y"], "nama": p["nama"], "gender": p["gender"], "avatar": p["avatar"], "tier": p["tier"]})
-    s = baca_state(akun_id)
-    return {"saya": akun_id, "pemain": pemain, "toko": toko,
-            "toko_saya": {"nama": milik[0], "x": milik[1], "y": milik[2], "buka": bool(milik[3])} if milik else None,
-            "barang_saya": barang, "stok_saya": ALUN.barang_milik(s) if s else []}
+    out = {"saya": akun_id, "pemain": pemain, "toko": toko, "ruang": ruang, "maks_ruang": RUANG_MAKS,
+           "ruang_daftar": [{"no": r, "isi": n} for r, n in sorted(isi.items())]}
+    if lengkap:
+        s = baca_state(akun_id)
+        out.update(toko_saya={"nama": milik[0], "x": milik[1], "y": milik[2], "buka": bool(milik[3])} if milik else None,
+                   barang_saya=barang, stok_saya=ALUN.barang_milik(s) if s else [])
+    return out
 
 
 def alun_toko(akun_id, data):
@@ -323,6 +377,7 @@ def alun_toko(akun_id, data):
         db.execute("INSERT INTO toko(penjual_id, nama, x, y, buka, diperbarui) VALUES(?,?,?,?,?,?) "
                    "ON CONFLICT(penjual_id) DO UPDATE SET nama=excluded.nama, x=excluded.x, y=excluded.y, buka=excluded.buka, diperbarui=excluded.diperbarui",
                    (akun_id, nama, x, y, int(buka), time.time()))
+    toko_berubah()
     return {"ok": True, "pesan": f"Booth “{nama}” dibuka di alun-alun." if buka else "Booth ditutup. Barangmu tetap tersimpan di daftar lapak."}
 
 
@@ -338,6 +393,7 @@ def alun_jual(akun_id, data):
         perlu(n < ALUN.LAPAK_MAKS, f"Maksimal {ALUN.LAPAK_MAKS} barang di booth. Tarik salah satu dulu.")
         db.execute("INSERT INTO lapak(penjual_id, barang, gram, harga, status, dibuat) VALUES(?,?,?,?, 'aktif', ?)",
                    (akun_id, barang, gram, harga, time.time()))
+    toko_berubah()
     return {"ok": True, "pesan": f"{ALUN.nama_barang(barang)} {gram:,} g dipajang di boothmu ({'gratis' if harga == 0 else f'{harga:,} GC'}).".replace(",", ".")}
 
 
@@ -377,6 +433,7 @@ def alun_beli(akun_id, ids):
         db.executemany("UPDATE lapak SET status='terjual', pembeli_id=?, selesai=? WHERE id=?", [(akun_id, kini, r[0]) for r in rows])
         db.commit()
         PROFIL_CACHE.pop(penjual_id, None)
+        toko_berubah()
         s = st[akun_id]
         return {"ok": True, "state": s, "meta": ringkasan_ekstra(s, kini, cfg),
                 "pesan": angka_id(f"Checkout berhasil: {len(rows)} barang ({total_g:,} g) masuk gudangmu. Total {('GRATIS' if total == 0 else f'{total:,} GC')}.")}
@@ -391,7 +448,46 @@ def alun_batal(akun_id, lapak_id):
         n = db.execute("UPDATE lapak SET status='batal', selesai=? WHERE id=? AND penjual_id=? AND status='aktif'",
                        (time.time(), lapak_id, akun_id)).rowcount
     perlu(n == 1, "Barang tidak ditemukan atau sudah tidak dipajang.")
+    toko_berubah()
     return {"ok": True, "pesan": "Barang ditarik dari booth."}
+
+
+# ---------------------------------------------------------------- moderation (admin)
+def admin_catat(db, akun, alasan):
+    ver = db.execute("SELECT COALESCE(MAX(version), 1) FROM config_version").fetchone()[0]
+    db.execute("INSERT INTO admin_audit(version, actor, reason, created_at) VALUES(?,?,?,?)", (ver, akun["username"][:40], alasan[:200], time.time()))
+
+
+def nama_akun(db, akun_id):
+    row = db.execute("SELECT username FROM akun WHERE id=?", (akun_id,)).fetchone()
+    perlu(row is not None, "Akun tidak ditemukan.")
+    return row[0]
+
+
+def admin_moderasi(admin, jalan, data):
+    target = int(data.get("id", 0))
+    alasan = " ".join(str(data.get("alasan", "")).split())[:120]
+    with sqlite3.connect(DB_PATH, timeout=10) as db:
+        nama = nama_akun(db, target)
+        if jalan == "tutup_lapak":
+            db.execute("UPDATE toko SET buka=0, diperbarui=? WHERE penjual_id=?", (time.time(), target))
+            pesan = f"Lapak milik {nama} ditutup admin."
+        elif jalan == "blokir":
+            perlu(target != admin["id"] and nama.lower() not in ADMIN_USERS, "Akun admin tidak bisa diblokir.")
+            db.execute("INSERT OR REPLACE INTO blokir(akun_id, alasan, oleh, waktu) VALUES(?,?,?,?)", (target, alasan, admin["username"], time.time()))
+            db.execute("DELETE FROM sesi WHERE akun_id=?", (target,))
+            db.execute("UPDATE toko SET buka=0, diperbarui=? WHERE penjual_id=?", (time.time(), target))
+            with HADIR_LOCK:
+                HADIR.pop(target, None)
+            pesan = f"Akun {nama} diblokir" + (f" ({alasan})." if alasan else ".")
+        elif jalan == "buka_blokir":
+            perlu(db.execute("DELETE FROM blokir WHERE akun_id=?", (target,)).rowcount == 1, "Akun ini tidak sedang diblokir.")
+            pesan = f"Blokir akun {nama} dibuka."
+        else:
+            raise ValueError("Permintaan tidak valid.")
+        admin_catat(db, admin, pesan)
+    toko_berubah()
+    return {"ok": True, "pesan": pesan}
 
 
 def build_leaderboard_fixture(board="sustainability", my_state=None):
@@ -589,6 +685,13 @@ class Layanan(BaseHTTPRequestHandler):
             if not row:
                 return self.send_error(404)
             self.kirim(bytes(row[0]), row[1], cache="public, max-age=86400")
+        elif jalan == "/admin/blokir":   # blocked accounts (admin only)
+            akun = self.akun()
+            if not is_admin(akun):
+                return self.kirim_json({"pesan": "Khusus akun admin."}, 403)
+            with sqlite3.connect(DB_PATH, timeout=10) as db:
+                rows = db.execute("SELECT b.akun_id, a.username, b.alasan, b.oleh, b.waktu FROM blokir b LEFT JOIN akun a ON a.id=b.akun_id ORDER BY b.waktu DESC").fetchall()
+            self.kirim_json({"items": [{"id": r[0], "username": r[1] or "?", "alasan": r[2], "oleh": r[3], "waktu": r[4]} for r in rows]})
         elif jalan == "/admin/sponsor":
             akun = self.akun()
             if not is_admin(akun):
@@ -714,7 +817,8 @@ class Layanan(BaseHTTPRequestHandler):
             if self.path.startswith("/alun/"):
                 perlu(sudah_diterima(akun["id"]), "Terima panggilan Gaia dahulu.")
                 if self.path == "/alun/hadir":
-                    return self.kirim_json(alun_hadir(akun["id"], float(data.get("x", 800)), float(data.get("y", 700))))
+                    return self.kirim_json(alun_hadir(akun["id"], float(data.get("x", 800)), float(data.get("y", 700)),
+                                                      lengkap=bool(data.get("lengkap", True)), minta_ruang=data.get("ruang")))
                 if self.path == "/alun/keluar":
                     with HADIR_LOCK:
                         HADIR.pop(akun["id"], None)
@@ -728,6 +832,11 @@ class Layanan(BaseHTTPRequestHandler):
                 if self.path == "/alun/batal":
                     return self.kirim_json(alun_batal(akun["id"], int(data.get("id", 0))))
                 return self.kirim_json({"pesan": "Permintaan tidak valid."}, 404)
+
+            if self.path in ("/admin/tutup_lapak", "/admin/blokir", "/admin/buka_blokir"):
+                if not is_admin(akun):
+                    return self.kirim_json({"pesan": "Khusus akun admin."}, 403)
+                return self.kirim_json(admin_moderasi(akun, self.path.rsplit("/", 1)[1], data))
 
             if self.path.startswith("/admin/sponsor/"):   # Mitra Hijau slots (owner only; payment happens outside the game)
                 if not is_admin(akun):
@@ -813,6 +922,7 @@ def siapkan_db():
             "CREATE TABLE IF NOT EXISTS feedback(id INTEGER PRIMARY KEY AUTOINCREMENT, akun_id INTEGER NOT NULL, category TEXT NOT NULL, rating INTEGER NOT NULL, message TEXT NOT NULL, consent INTEGER NOT NULL, created_at REAL NOT NULL);"
         )
         db.executescript(SPONSOR.SKEMA)
+        db.execute("CREATE TABLE IF NOT EXISTS blokir(akun_id INTEGER PRIMARY KEY, alasan TEXT NOT NULL DEFAULT '', oleh TEXT NOT NULL, waktu REAL NOT NULL)")
         if not db.execute("SELECT 1 FROM config_version LIMIT 1").fetchone():
             db.execute("INSERT INTO config_version(version, data, created_at) VALUES(1, ?, ?)", (json.dumps(DEFAULT_CONFIG), time.time()))
             db.execute("INSERT INTO admin_audit(version, actor, reason, created_at) VALUES(1, 'system', 'initial feature freeze v1.0 seed', ?)", (time.time(),))

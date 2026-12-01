@@ -637,6 +637,35 @@ def main():
             dbs.execute("DELETE FROM sponsor")
         check("FF28", "Sponsor: max 100 companies at once; slots end automatically and free up", penuh and aktif_nanti == 1 and bisa_lagi)
 
+        # 100-player preparation: light plaza polls, rooms of 50, admin moderation (block / unblock / close booth)
+        st_l, d_l = req2("POST", "/alun/hadir", {"x": 800, "y": 700, "lengkap": False})
+        st_f, d_f = req2("POST", "/alun/hadir", {"x": 800, "y": 700})
+        with server.HADIR_LOCK:
+            for i in range(server.RUANG_MAKS):
+                server.HADIR[-1000 - i] = {"x": 800, "y": 700, "t": time.time(), "ruang": 1}
+        st_full, d_full = req2("POST", "/alun/hadir", {"x": 800, "y": 700, "ruang": 1})
+        st_r2, d_r2 = req2("POST", "/alun/hadir", {"x": 800, "y": 700, "ruang": 2})
+        with server.HADIR_LOCK:
+            for i in range(server.RUANG_MAKS):
+                server.HADIR.pop(-1000 - i, None)
+        check("FF29", "Plaza: light poll skips own stock, full poll includes it; room 1 full (50) refuses, room 2 accepts",
+              st_l == 200 and "stok_saya" not in d_l and st_f == 200 and "stok_saya" in d_f and st_full == 400 and st_r2 == 200 and d_r2["ruang"] == 2)
+        import sqlite3 as _sq2
+        with _sq2.connect(server.DB_PATH) as dbm:
+            biasa_id = dbm.execute("SELECT id FROM akun WHERE username='ff_biasa'").fetchone()[0]
+            tester_id = dbm.execute("SELECT id FROM akun WHERE username='ff_tester'").fetchone()[0]
+        st_bl, _, _, _ = req("POST", "/admin/blokir", {"id": biasa_id, "alasan": "uji moderasi"})
+        st_sesi, _ = req2("GET", "/state")
+        st_login, d_login = req2("POST", "/masuk", {"login": "ff_biasa", "password": "Password123!"})
+        st_self, _, _, _ = req("POST", "/admin/blokir", {"id": tester_id})
+        st_nonadm, _ = req2("POST", "/admin/blokir", {"id": tester_id})
+        st_ub, _, _, _ = req("POST", "/admin/buka_blokir", {"id": biasa_id})
+        st_login2, _ = req2("POST", "/masuk", {"login": "ff_biasa", "password": "Password123!"})
+        st_tl, _, _, _ = req("POST", "/admin/tutup_lapak", {"id": biasa_id})
+        check("FF29", "Moderation: block ends session + refuses login; admins cannot be blocked; non-admin refused; unblock restores login",
+              st_bl == 200 and st_sesi == 401 and st_login == 400 and "diblokir" in d_login.get("pesan", "") and st_self == 400
+              and st_nonadm in (401, 403) and st_ub == 200 and st_login2 == 200 and st_tl == 200)
+
         # Evaluasi 30 Nov #3: empty Vitality blocks heavy work; resting restores it up to 50 %
         sv = G.state_awal(1_000_000)
         sv["diterima"] = True
