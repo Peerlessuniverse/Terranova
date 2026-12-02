@@ -22,9 +22,10 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: Cek sintaks Python & server bisa start
+      - name: Cek sintaks Python, uji regresi & server bisa start
         run: |
           python -m py_compile server.py engine/*.py
+          NO_PROXY=127.0.0.1,localhost python tools/test_feature_freeze.py
           TN_HOST=127.0.0.1 PORT=8099 TN_DB_PATH=/tmp/tn/gaia.sqlite3 python server.py &
           for i in $(seq 1 20); do curl -fs http://127.0.0.1:8099/ > /dev/null && break; sleep 1; done
           curl -fs http://127.0.0.1:8099/ > /dev/null

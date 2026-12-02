@@ -84,7 +84,7 @@ def main():
     tmp = Path(tempfile.mkdtemp(prefix="tn_beban_"))
     port = port_bebas()
     env = dict(os.environ, TN_DB_PATH=str(tmp / "beban.sqlite3"), PORT=str(port), TN_HOST="127.0.0.1",
-               PYTHONPATH=str(ROOT), PYTHONIOENCODING="utf-8")
+               TN_DAFTAR_LIMIT="0", PYTHONPATH=str(ROOT), PYTHONIOENCODING="utf-8")
     srv = subprocess.Popen([sys.executable, a.server], cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     base = f"http://127.0.0.1:{port}"
     try:

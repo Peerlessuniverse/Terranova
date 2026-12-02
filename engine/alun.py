@@ -69,7 +69,11 @@ def harga_pasar(barang, gram):
     if kid:
         return KREASI[kid]["ref"] * (gram // KREASI[kid]["berat_g"])
     cid = _panen_id(barang)
-    per_kg = 4800 if cid else REF_GC_PER_KG.get(barang, 0)
+    if cid:
+        crop = get_crop(cid)
+        per_kg = crop["gc_per_kg"] if crop else 4800
+    else:
+        per_kg = REF_GC_PER_KG.get(barang, 0)
     return int(round(per_kg * gram / 1000))
 
 
@@ -98,12 +102,16 @@ def selesaikan(penjual, pembeli, barang, gram, harga, kini):
     ubah_stok(penjual, barang, -gram)
     penjual["terjual_g"] += gram                  # leaves the seller's mass ledger as a sale
     penjual["koin"] += harga
-    penjual["wallet"]["earned_gc"] += harga
-    penjual["wallet"]["operating_profit_gc"] += harga
+    # Anti-laundering (GME v1.0): perdagangan antar-pemain dicatat terpisah di p2p_gc agar tidak mencuci
+    # modal akun tumbal/donasi menjadi earned_gc, operating_profit_gc, atau status Self-Made.
+    penjual["wallet"]["p2p_gc"] = penjual["wallet"].get("p2p_gc", 0) + harga
+    if harga > 0 and not pembeli["wallet"].get("self_made_provisional", True):
+        penjual["wallet"]["self_made_provisional"] = False
     st = penjual["stat"]; st["jual_antar_pemain"] = st.get("jual_antar_pemain", 0) + 1
     ubah_stok(pembeli, barang, gram)
     pembeli["total_masuk_g"] += gram              # enters the buyer's mass ledger as incoming material
     pembeli["koin"] -= harga
+    pembeli["wallet"]["expenses_gc"] = pembeli["wallet"].get("expenses_gc", 0) + harga
     st = pembeli["stat"]; st["beli_antar_pemain"] = st.get("beli_antar_pemain", 0) + 1
     update_wealth_and_milestones(penjual, kini)
     update_wealth_and_milestones(pembeli, kini)

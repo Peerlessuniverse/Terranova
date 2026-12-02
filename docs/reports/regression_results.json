@@ -1,9 +1,9 @@
 {
-  "passed": 109,
+  "passed": 121,
   "failed": 0,
-  "total": 109,
-  "p95_ms": 48.3,
-  "snapshot_bytes": 20345,
+  "total": 121,
+  "p95_ms": 30.89,
+  "snapshot_bytes": 20123,
   "results": [
     {
       "ff": "FF01",
@@ -99,7 +99,7 @@
       "ff": "FF04",
       "status": "PASS",
       "name": "River floating trash spawns & conserves missed mass (downstream pile, overflow to backlog)",
-      "detail": "saw_spawn=True, hilir=1300g, backlog=0g"
+      "detail": "saw_spawn=True, hilir=3680g, backlog=0g"
     },
     {
       "ff": "FF04",
@@ -260,7 +260,7 @@
     {
       "ff": "FF07",
       "status": "PASS",
-      "name": "Deploy4 B3 officer collects only from 10 kg; B3 leaves when the officer reaches the warehouse",
+      "name": "Deploy4 B3 officer collects only from 5 kg; B3 leaves when the officer reaches the warehouse",
       "detail": ""
     },
     {
@@ -344,7 +344,7 @@
     {
       "ff": "FF22",
       "status": "PASS",
-      "name": "Leaderboard returns 14 boards with LOCAL_FIXTURE_ONLY label & no email",
+      "name": "Leaderboard is LIVE from real players, includes own row, no email/username leaked",
       "detail": ""
     },
     {
@@ -596,7 +596,7 @@
     {
       "ff": "FF24",
       "status": "PASS",
-      "name": "Perf: API p95=48.3ms (<=500ms), shell_gz=102.1KB (<=250KB), snapshot=19.9KB (<=20KB)",
+      "name": "Perf: API p95=30.9ms (<=500ms), shell_gz=110.2KB (<=250KB), snapshot=19.7KB (<=20KB)",
       "detail": ""
     },
     {
@@ -640,6 +640,78 @@
       "status": "PASS",
       "name": "Vitality 0 blocks heavy work; rest +1 per 3 min, capped at 50%",
       "detail": ""
+    },
+    {
+      "ff": "FF31",
+      "status": "PASS",
+      "name": "Security headers (X-Frame-Options, Referrer-Policy) + gzip JSON compression",
+      "detail": ""
+    },
+    {
+      "ff": "FF31",
+      "status": "PASS",
+      "name": "Streaming Range 206 media from disk returns exact 1024 bytes",
+      "detail": ""
+    },
+    {
+      "ff": "FF31",
+      "status": "PASS",
+      "name": "Fly-Client-IP isolates login rate limit per player IP",
+      "detail": ""
+    },
+    {
+      "ff": "FF31",
+      "status": "PASS",
+      "name": "Alun-alun anti-laundering: P2P GC separate from earned_gc & propagates non-Self-Made",
+      "detail": ""
+    },
+    {
+      "ff": "FF31",
+      "status": "PASS",
+      "name": "Alun-alun crop reference price uses actual crop gc_per_kg (Ginseng CR15 > 100k)",
+      "detail": ""
+    },
+    {
+      "ff": "FF31",
+      "status": "PASS",
+      "name": "Deleting sponsor cleans up linked event_sponsor rows (no orphans)",
+      "detail": ""
+    },
+    {
+      "ff": "FF31",
+      "status": "PASS",
+      "name": "Rate limit on /daftar blocks 3rd registration over cap",
+      "detail": "[200, 200, 400]"
+    },
+    {
+      "ff": "FF32",
+      "status": "PASS",
+      "name": "Solar panels (DRE-001, DRE-002) & machines purchased, auto-placed, and battery cap expanded",
+      "detail": ""
+    },
+    {
+      "ff": "FF32",
+      "status": "PASS",
+      "name": "Displayed meta.harga_produk EXACTLY matches actual GC received (+5% timbangan +10% event)",
+      "detail": "shown=4042, got=4042"
+    },
+    {
+      "ff": "FF32",
+      "status": "PASS",
+      "name": "Zero mass drift including Bak Organik (MCH-007) & eaten harvest (dimakan_g)",
+      "detail": "lhs=7200g, rhs=7200g"
+    },
+    {
+      "ff": "FF32",
+      "status": "PASS",
+      "name": "Zero wallet drift after buying & selling used solar panel (used_sale_gc tracked)",
+      "detail": "koin=2075542, expected=2075542"
+    },
+    {
+      "ff": "FF32",
+      "status": "PASS",
+      "name": "meta.harga_panen exposes exact crop sell estimate & remaining daily quota",
+      "detail": "{'CR01': [2400, 2000]}"
     },
     {
       "ff": "FF24",

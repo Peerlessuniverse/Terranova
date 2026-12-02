@@ -129,7 +129,7 @@
 
   // ---- Async data caches (on-demand, never preloaded at boot!)
   const catState = { kind: 'machine', cat: '', q: '', page: 1, active: false, data: null, loading: false };
-  const lbState = { board: 'sustainability', data: null };
+  const lbState = { board: 'poin_hijau', data: null };
   const adminState = { data: null };
   const fbState = { data: null };
 
@@ -315,36 +315,341 @@
     window.renderSheet && window.renderSheet();
   }
 
-  // ---- On-demand PNG Achievement Card Export (3 sizes, Prototype Label, zero PII)
-  function exportCardPNG(state, sizeKey) {
+  // ---- On-demand PNG Achievement Card Export (3 sizes, rich player impact stats, Prototype Label, zero PII)
+  const cardUI = { size: 'story' };
+
+  function _rr(ctx, x, y, w, h, r) {
+    const rad = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rad);
+    ctx.arcTo(x + w, y + h, x, y + h, rad);
+    ctx.arcTo(x, y + h, x, y, rad);
+    ctx.arcTo(x, y, x + w, y, rad);
+    ctx.closePath();
+  }
+
+  function _fmtNum(n, dec) {
+    return Number(n || 0).toLocaleString('id-ID', { minimumFractionDigits: dec || 0, maximumFractionDigits: dec || 0 });
+  }
+
+  function _kumpulStatKartu(state) {
+    const st = state.stat || {};
+    const en = state.energy || {};
+    const wl = state.wallet || {};
+    const owned = state.machines_owned || [];
+    const pulihKg = (st.pulih_unik_g || 0) / 1000;
+    const pilahKg = (st.pilah_g || 0) / 1000;
+    const wteKwh = (en.waste_origin_used_wh || 0) / 1000;
+    const renKwh = (en.renewable_used_wh || 0) / 1000;
+    const totalKwh = wteKwh + renKwh;
+    const panen = st.panen || 0;
+    const varietas = (st.varietas_panen || []).length;
+    const kompos = st.kompos || 0;
+    const daur = st.daur || 0;
+    const kreasi = st.kreasi_dibuat || st.kreasi || 0;
+    const sungai = st.sungai || 0;
+    const hariBersih = (st.hari_bersih || []).length;
+    const lencana = Object.keys(state.badges || {}).length;
+    const gtN = (state.gt_claimed || []).length;
+    const prN = (state.pr_claimed || []).length;
+
+    // Deteksi teknologi energi hijau yang dimiliki pemain
+    const tek = [];
+    const ada = re => owned.some(m => re.test(((m.nama || '') + ' ' + (m.canonical_id || '')).toLowerCase()));
+    if (ada(/surya|solar|plts|dre-00[1-9]|dre-01[0-5]/)) tek.push('☀️ Panel Surya');
+    if (ada(/angin|hawt|vawt|savonius|dre-01[6-9]|dre-02/)) tek.push('🌬️ Turbin Angin');
+    if (ada(/hidro|hydro|kincir|pelton|dre-04/)) tek.push('💧 Mikro Hidro');
+    if (ada(/biogas|digester|genset|wte-/)) tek.push('🔥 Biogas WtE');
+    if (ada(/baterai|lfp|dre-07[5-7]/)) tek.push('🔋 Baterai LFP');
+
+    return {
+      nama: state.nama || 'Penjaga Bumi',
+      kota: state.kota || 'Bumi',
+      tier: state.tier || 'Awaken',
+      poin: state.poin || 0,
+      karma: state.karma || 0,
+      selfMade: !!wl.self_made_provisional,
+      tek,
+      metrik: [
+        {
+          ik: '♻️', label: 'SAMPAH DIKELOLA',
+          val: `${_fmtNum(pulihKg, 1)} kg`,
+          sub: `${_fmtNum(pilahKg, 1)} kg dipilah · ${_fmtNum(st.pungut || 0)}× pungut`,
+          col: '#5ce08b',
+        },
+        {
+          ik: '⚡', label: 'SAMPAH → ENERGI',
+          val: `${_fmtNum(wteKwh, 2)} kWh`,
+          sub: `Terbarukan ${_fmtNum(renKwh, 2)} kWh · ${_fmtNum(st.biogas || 0)}× biogas`,
+          col: '#ffd45c',
+        },
+        {
+          ik: '🌱', label: 'PANEN & KOMPOS',
+          val: `${_fmtNum(panen)}× Panen`,
+          sub: `${varietas} varietas · ${_fmtNum(kompos)}× olah kompos`,
+          col: '#9be864',
+        },
+        {
+          ik: '🛠️', label: 'DAUR ULANG & KREASI',
+          val: `${_fmtNum(daur + kreasi)} Produk`,
+          sub: `${_fmtNum(daur)}× daur plastik · ${_fmtNum(kreasi)} kreasi`,
+          col: '#67e0ff',
+        },
+        {
+          ik: '🌊', label: 'SUNGAI & LINGKUNGAN',
+          val: `${_fmtNum(sungai)}× Sungai`,
+          sub: `${hariBersih} hari bersih · Karma ${state.karma || 0}%`,
+          col: '#58c4ff',
+        },
+        {
+          ik: '🏅', label: 'LENCANA & PROGRES',
+          val: `${lencana} Lencana`,
+          sub: `Tier ${gtN}/9 · Misi ${prN}/10 · ${_fmtNum(totalKwh, 1)} kWh`,
+          col: '#f0b8ff',
+        },
+      ],
+    };
+  }
+
+  function renderAchievementCanvas(state, sizeKey) {
     const sizes = { square: [1080, 1080], story: [1080, 1920], landscape: [1200, 628] };
-    const [W, H] = sizes[sizeKey] || sizes.square;
+    const key = sizes[sizeKey] ? sizeKey : 'square';
+    const [W, H] = sizes[key];
+    const isLand = key === 'landscape';
+    const isStory = key === 'story';
+    const d = _kumpulStatKartu(state || {});
+
     const c = document.createElement('canvas');
     c.width = W; c.height = H;
     const ctx = c.getContext('2d');
-    const gr = ctx.createLinearGradient(0, 0, W, H);
-    gr.addColorStop(0, '#0b241a'); gr.addColorStop(0.5, '#164532'); gr.addColorStop(1, '#091b14');
-    ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = '#e8c56e'; ctx.lineWidth = 10;
-    ctx.strokeRect(36, 36, W - 72, H - 72);
-    ctx.fillStyle = '#e8c56e'; ctx.font = 'bold 42px Georgia, serif'; ctx.textAlign = 'center';
-    ctx.fillText('TERRA GRANUMA · PERADABAN BUMI BARU', W / 2, 120);
-    ctx.fillStyle = '#9be37f'; ctx.font = 'bold 26px system-ui';
-    ctx.fillText('PROTOTYPE ACHIEVEMENT · LOCAL BUILD (UNVERIFIED)', W / 2, 168);
-    ctx.fillStyle = '#ffffff'; ctx.font = 'bold 64px Georgia, serif';
-    ctx.fillText(state.nama || 'Penjaga Bumi', W / 2, H * 0.42);
-    ctx.fillStyle = '#f3d98b'; ctx.font = 'bold 44px system-ui';
-    ctx.fillText(`Tier: ${state.tier} · ${state.kota}`, W / 2, H * 0.50);
-    const st = state.stat || {};
-    ctx.fillStyle = '#e7f3df'; ctx.font = '28px system-ui';
-    ctx.fillText(`Sampah Dipulihkan: ${(st.pulih_unik_g / 1000).toFixed(1)} kg · Tier: ${(state.gt_claimed || []).length}/9 · Misi Tambahan: ${(state.pr_claimed || []).length}/10`, W / 2, H * 0.60);
-    ctx.fillText(`Listrik dari Sampah: ${((state.energy || {}).waste_origin_used_wh / 1000 || 0).toFixed(2)} kWh · Self-Made: ${(state.wallet || {}).self_made_provisional ? 'Ya (Provisional)' : 'Sandbox Top-Up'}`, W / 2, H * 0.66);
-    ctx.fillStyle = '#9fb6a6'; ctx.font = '22px system-ui';
-    ctx.fillText(`Tanggal: ${new Date().toISOString().slice(0, 10)} · Chapter I: The Calling of Gaia · teranova.id`, W / 2, H - 80);
+
+    // 1. Latar gradien zamrud dalam + aura cahaya lembut
+    const bg = ctx.createLinearGradient(0, 0, W * 0.4, H);
+    bg.addColorStop(0, '#0a261b');
+    bg.addColorStop(0.48, '#123e2c');
+    bg.addColorStop(1, '#071811');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // Aura radial atas & bawah
+    const aura1 = ctx.createRadialGradient(W * 0.5, isLand ? H * 0.12 : H * 0.2, 20, W * 0.5, isLand ? H * 0.12 : H * 0.2, W * 0.65);
+    aura1.addColorStop(0, 'rgba(92,224,139,0.22)');
+    aura1.addColorStop(0.55, 'rgba(240,207,122,0.08)');
+    aura1.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = aura1; ctx.fillRect(0, 0, W, H);
+
+    const aura2 = ctx.createRadialGradient(W * 0.85, H * 0.85, 10, W * 0.85, H * 0.85, W * 0.5);
+    aura2.addColorStop(0, 'rgba(103,224,255,0.12)');
+    aura2.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = aura2; ctx.fillRect(0, 0, W, H);
+
+    // Sinar halus di belakang hero
+    ctx.save();
+    ctx.translate(W / 2, isLand ? H * 0.22 : isStory ? H * 0.23 : H * 0.25);
+    ctx.globalAlpha = 0.06;
+    ctx.fillStyle = '#f4d98a';
+    for (let i = 0; i < 16; i++) {
+      ctx.rotate(Math.PI / 8);
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-42, -W); ctx.lineTo(42, -W); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+
+    // Pola titik halus latar
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,255,255,0.035)';
+    for (let gx = 48; gx < W - 40; gx += 44) {
+      for (let gy = 48; gy < H - 40; gy += 44) {
+        ctx.fillRect(gx, gy, 2, 2);
+      }
+    }
+    ctx.restore();
+
+    // 2. Bingkai ganda emas + aksen sudut
+    const pad = isLand ? 22 : 34;
+    ctx.strokeStyle = 'rgba(232,197,110,0.85)'; ctx.lineWidth = isLand ? 3 : 4.5;
+    _rr(ctx, pad, pad, W - pad * 2, H - pad * 2, 24); ctx.stroke();
+    ctx.strokeStyle = 'rgba(155,227,127,0.28)'; ctx.lineWidth = 1.5;
+    _rr(ctx, pad + 10, pad + 10, W - (pad + 10) * 2, H - (pad + 10) * 2, 18); ctx.stroke();
+
+    // 3. Header brand & badge prototype
+    ctx.textAlign = 'center';
+    const topY = isLand ? 62 : isStory ? 112 : 86;
+    ctx.fillStyle = '#f3d582';
+    ctx.font = `bold ${isLand ? 28 : isStory ? 35 : 33}px Georgia, serif`;
+    ctx.fillText('🌍 TERRA GRANUMA · PERADABAN BUMI BARU', W / 2, topY, W - pad * 2 - 48);
+
+    // Pill label prototype
+    const pillW = isLand ? 440 : 520, pillH = isLand ? 26 : 34;
+    const pillY = topY + (isLand ? 12 : 16);
+    ctx.fillStyle = 'rgba(155,227,127,0.14)';
+    ctx.strokeStyle = 'rgba(155,227,127,0.45)'; ctx.lineWidth = 1.5;
+    _rr(ctx, W / 2 - pillW / 2, pillY, pillW, pillH, pillH / 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#9be37f';
+    ctx.font = `bold ${isLand ? 14 : 18}px system-ui, sans-serif`;
+    ctx.fillText('LAPORAN DAMPAK PENJAGA · PROTOTYPE LOKAL', W / 2, pillY + pillH * 0.68, pillW - 24);
+
+    // 4. Hero Profil Pemain
+    const heroY = isLand ? 114 : isStory ? 195 : 162;
+    const heroH = isLand ? 96 : isStory ? 235 : 162;
+    const heroX = pad + (isLand ? 28 : 34);
+    const heroW = W - heroX * 2;
+    const hGr = ctx.createLinearGradient(heroX, heroY, heroX + heroW, heroY + heroH);
+    hGr.addColorStop(0, 'rgba(20,66,46,0.88)');
+    hGr.addColorStop(1, 'rgba(11,38,27,0.92)');
+    ctx.fillStyle = hGr;
+    ctx.strokeStyle = 'rgba(243,213,130,0.45)'; ctx.lineWidth = 2;
+    _rr(ctx, heroX, heroY, heroW, heroH, 22); ctx.fill(); ctx.stroke();
+
+    // Lencana bulat avatar di kiri hero
+    const avR = isLand ? 34 : isStory ? 66 : 52;
+    const avX = heroX + (isLand ? 54 : 84);
+    const avY = heroY + heroH / 2;
+    const avGr = ctx.createRadialGradient(avX - avR * 0.25, avY - avR * 0.25, 4, avX, avY, avR);
+    avGr.addColorStop(0, '#fff2bf'); avGr.addColorStop(0.55, '#e5bd5a'); avGr.addColorStop(1, '#7c5916');
+    ctx.fillStyle = avGr;
+    ctx.beginPath(); ctx.arc(avX, avY, avR, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fff5d1'; ctx.lineWidth = isLand ? 3 : 4; ctx.stroke();
+    ctx.font = `${Math.round(avR * 1.05)}px system-ui, sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('🌿', avX, avY + 2);
+    ctx.textBaseline = 'alphabetic';
+
+    // Teks profil
+    const tx = avX + avR + (isLand ? 22 : 30);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `bold ${isLand ? 34 : isStory ? 52 : 44}px Georgia, serif`;
+    ctx.fillText(d.nama.slice(0, 24), tx, heroY + (isLand ? 44 : isStory ? 88 : 66));
+
+    ctx.fillStyle = '#f3d98b';
+    ctx.font = `bold ${isLand ? 18 : isStory ? 28 : 24}px system-ui, sans-serif`;
+    ctx.fillText(`Tier ${d.tier}  ·  📍 ${d.kota}  ·  🌿 ${_fmtNum(d.poin)} Poin Hijau`, tx, heroY + (isLand ? 74 : isStory ? 136 : 104));
+
+    if (!isLand) {
+      const badgeTxt = d.selfMade ? '✨ Self-Made Guardian (Provisional)' : '🧪 Mode Sandbox';
+      ctx.fillStyle = d.selfMade ? 'rgba(92,224,139,0.18)' : 'rgba(255,204,102,0.16)';
+      ctx.strokeStyle = d.selfMade ? 'rgba(92,224,139,0.5)' : 'rgba(255,204,102,0.45)';
+      ctx.lineWidth = 1.5;
+      const bw = isStory ? 440 : 380, bh = isStory ? 40 : 34;
+      const by = heroY + (isStory ? 160 : 118);
+      _rr(ctx, tx, by, bw, bh, bh / 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = d.selfMade ? '#a8f7c4' : '#ffe199';
+      ctx.font = `bold ${isStory ? 20 : 17}px system-ui, sans-serif`;
+      ctx.fillText(badgeTxt, tx + 18, by + bh * 0.68);
+    }
+
+    // 5. Grid 6 Kartu Statistik Dampak Pemain
+    const cols = isLand ? 3 : 2;
+    const rows = isLand ? 2 : 3;
+    const gap = isLand ? 14 : isStory ? 24 : 18;
+    const gridX = heroX;
+    const gridW = heroW;
+    const gridY = heroY + heroH + (isLand ? 16 : isStory ? 34 : 20);
+    const footerReserve = isLand ? 78 : isStory ? 275 : 190;
+    const gridH = H - gridY - footerReserve;
+    const cellW = (gridW - gap * (cols - 1)) / cols;
+    const cellH = (gridH - gap * (rows - 1)) / rows;
+
+    d.metrik.forEach((m, idx) => {
+      const col = idx % cols, row = Math.floor(idx / cols);
+      const cx = gridX + col * (cellW + gap);
+      const cy = gridY + row * (cellH + gap);
+
+      // Kartu glassmorphic gelap
+      ctx.fillStyle = 'rgba(9, 29, 21, 0.84)';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+      ctx.lineWidth = 1.5;
+      _rr(ctx, cx, cy, cellW, cellH, isLand ? 16 : 20);
+      ctx.fill(); ctx.stroke();
+
+      // Garis aksen warna di sisi atas kartu
+      ctx.fillStyle = m.col;
+      _rr(ctx, cx + 18, cy, cellW - 36, isLand ? 4 : 5, 3);
+      ctx.fill();
+
+      // Ikon & label
+      ctx.textAlign = 'left';
+      ctx.fillStyle = m.col;
+      ctx.font = `bold ${isLand ? 14 : isStory ? 22 : 18}px system-ui, sans-serif`;
+      ctx.fillText(`${m.ik}  ${m.label}`, cx + (isLand ? 18 : 26), cy + (isLand ? 32 : isStory ? 54 : 42));
+
+      // Nilai utama besar
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `bold ${isLand ? 30 : isStory ? 56 : 40}px Georgia, serif`;
+      ctx.fillText(m.val, cx + (isLand ? 18 : 26), cy + (isLand ? 76 : isStory ? 132 : 98));
+
+      // Keterangan detail bawah
+      ctx.fillStyle = '#b9d6c2';
+      ctx.font = `${isLand ? 13.5 : isStory ? 22 : 17}px system-ui, sans-serif`;
+      ctx.fillText(m.sub, cx + (isLand ? 18 : 26), cy + cellH - (isLand ? 16 : isStory ? 34 : 22));
+    });
+
+    // 6. Bar Teknologi Hijau Terpasang (jika ada) + Footer
+    const tekY = gridY + gridH + (isLand ? 14 : isStory ? 34 : 18);
+    if (!isLand) {
+      const barH = isStory ? 76 : 50;
+      ctx.fillStyle = 'rgba(17, 54, 38, 0.78)';
+      ctx.strokeStyle = 'rgba(155,227,127,0.32)'; ctx.lineWidth = 1.5;
+      _rr(ctx, gridX, tekY, gridW, barH, 16); ctx.fill(); ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.fillStyle = d.tek.length ? '#d8f7e3' : '#a8c9b5';
+      ctx.font = `bold ${isStory ? 20 : 16}px system-ui, sans-serif`;
+      const tekTxt = d.tek.length ? `⚡ Energi Hijau:  ${d.tek.join('  ·  ')}` : '🌱 Setiap 1 kg sampah yang dipilah & diolah ikut menyelamatkan Bumi';
+      ctx.fillText(tekTxt, W / 2, tekY + barH * 0.62, gridW - 36);
+    }
+
+    // Footer bersih tanpa PII
+    ctx.textAlign = 'center';
+    const footY = H - (isLand ? 34 : isStory ? 76 : 56);
+    ctx.fillStyle = '#9ec2ad';
+    ctx.font = `${isLand ? 15 : isStory ? 22 : 18}px system-ui, sans-serif`;
+    ctx.fillText(`${new Date().toISOString().slice(0, 10)}  ·  Chapter I: The Calling of Gaia  ·  Main gratis di ${location.host || 'terragranuma'}`, W / 2, footY - (isLand ? 0 : 28), gridW);
+    if (!isLand) {
+      ctx.fillStyle = '#f0cf7a';
+      ctx.font = `bold ${isStory ? 28 : 22}px Georgia, serif`;
+      ctx.fillText('by Sampahku.com', W / 2, footY + 8);
+    }
+    return c;
+  }
+
+  function exportCardPNG(state, sizeKey) {
+    const key = sizeKey || cardUI.size || 'story';
+    const c = renderAchievementCanvas(state, key);
     const a = document.createElement('a');
-    a.download = `terragranuma-card-${sizeKey}-${Date.now()}.png`;
+    a.download = `terragranuma-dampak-${key}-${Date.now()}.png`;
     a.href = c.toDataURL('image/png');
     a.click();
+    const st = document.getElementById('status');
+    if (st) st.textContent = `🖼️ Kartu dampak (${key}) diunduh! Siap dibagikan ke Instagram, WhatsApp, atau TikTok.`;
+  }
+
+  async function shareCardPNG(state, sizeKey) {
+    const key = sizeKey || cardUI.size || 'story';
+    const c = renderAchievementCanvas(state, key);
+    const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+    const nama = `terragranuma-dampak-${key}-${Date.now()}.png`;
+    const file = new File([blob], nama, { type: 'image/png' });
+    const d = _kumpulStatKartu(state || {});
+    const teks = `Dampakku di Terra Granuma (${d.tier}): ${d.metrik[0].val} sampah dikelola, ${d.metrik[1].val} listrik dari sampah! Ayo bangun peradaban Bumi baru 🌍♻️ ${location.origin}`;
+    try {
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], text: teks, title: 'Terra Granuma · Laporan Dampak' });
+        return;
+      }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nama; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    const st = document.getElementById('status');
+    if (st) st.textContent = `🖼️ Kartu dampak (${key}) diunduh. Unggah ke Instagram, WhatsApp, atau TikTok untuk dibagikan!`;
+  }
+
+  function updateCardPreview(state) {
+    const prev = document.getElementById('cardPreview');
+    if (!prev || !state) return;
+    const src = renderAchievementCanvas(state, cardUI.size);
+    prev.width = src.width; prev.height = src.height;
+    prev.getContext('2d').drawImage(src, 0, 0);
   }
 
   // ---- Sheet Renderer for all Feature Freeze modes
@@ -471,12 +776,22 @@
 
     if (mode === 'jurnal') {
       const j = (s.journal || []).slice().reverse();
+      const sz = cardUI.size || 'story';
+      const maxH = sz === 'story' ? 320 : sz === 'square' ? 280 : 210;
+      setTimeout(() => updateCardPreview(s), 0);
       return `<div class="sh-head">${back}<h3>📖 Jurnal &amp; Kartu Pencapaian</h3>${closeBtn}</div>
-        <p class="sh-note">Unduh kartu pencapaian PNG (tanpa data pribadi/email · label <i>Prototype Achievement Lokal</i>):</p>
-        <div class="menu-row" style="margin-top:0;margin-bottom:10px">
-          <button type="button" data-card="square">🖼️ Square 1080×1080</button>
-          <button type="button" data-card="story">📱 Story 1080×1920</button>
-          <button type="button" data-card="landscape">🖥️ Landscape 1200×628</button>
+        <p class="sh-note">Bagikan laporan dampakmu ke Instagram, WhatsApp, atau TikTok (otomatis tanpa data pribadi/email):</p>
+        <div class="menu-row" style="margin-top:0;margin-bottom:8px">
+          <button type="button" data-card-size="story" class="${sz === 'story' ? 'act' : ''}">📱 Story 9:16</button>
+          <button type="button" data-card-size="square" class="${sz === 'square' ? 'act' : ''}">🖼️ Square 1:1</button>
+          <button type="button" data-card-size="landscape" class="${sz === 'landscape' ? 'act' : ''}">🖥️ Landscape</button>
+        </div>
+        <div style="display:flex;justify-content:center;padding:10px;background:rgba(6,18,13,.65);border:1px solid rgba(232,197,110,.3);border-radius:14px;margin-bottom:10px">
+          <canvas id="cardPreview" style="max-width:100%;max-height:${maxH}px;width:auto;height:auto;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.45)"></canvas>
+        </div>
+        <div class="menu-row" style="margin-top:0;margin-bottom:12px">
+          <button type="button" data-card-share="${sz}" class="act hint">📤 Bagikan ke Sosmed</button>
+          <button type="button" data-card="${sz}" class="act">⬇️ Unduh PNG</button>
           <button type="button" data-act="replay_opening">🎬 Tonton Ulang Opening</button>
         </div>
         <h4 class="sh-sub">Catatan Perjalanan (${j.length})</h4>
@@ -547,7 +862,7 @@
                   'Jangan dicampur ke gerobak atau pengolahan umum, jangan dibakar, jangan dikubur, jangan dibuang ke saluran air.',
                   'Simpan dalam wadah tertutup dan berlabel, jauh dari jangkauan anak-anak, di tempat kering.',
                   'Serahkan ke dropbox/pengumpul B3 resmi atau fasilitas pengolah limbah B3 berizin.'])}
-          ${game('Fraksi B3 hasil pilah disimpan terpisah. Setelah terkumpul minimal 10 kg, petugas B3 berizin datang menjemputnya.')}`)}
+          ${game('Fraksi B3 hasil pilah disimpan terpisah. Setelah terkumpul minimal 5 kg, petugas B3 berizin datang menjemputnya.')}`)}
         ${bab('📚', 'Kamus Istilah & Singkatan', 'Arti BHI, DRES, B3, GC, GT01 dan singkatan lain di game', `
           <input type="search" id="kmsGame" class="kms-cari-g" placeholder="🔎 Cari istilah, misalnya: listrik, BHI…" autocomplete="off" aria-label="Cari istilah">
           ${(window.TN_ISTILAH || []).map(g => `<div class="kms-gg"><h5>${g.ik} ${g.judul}</h5>${g.isi.map(x =>
@@ -593,11 +908,13 @@
     if (mode === 'leaderboard') {
       if (!lbState.data) loadLeaderboard();
       const d = lbState.data;
-      return `<div class="sh-head">${back}<h3>🏆 Peringkat (Fixture Lokal)</h3>${closeBtn}</div>
-        <p class="sh-note"><b>⚠️ FIXTURE LOKAL</b> — bukan ranking publik beta. Tidak memuat email, usia, atau nominal top-up.</p>
+      const baris = r => `<tr${r.anda ? ' style="background:rgba(255,224,102,.18);font-weight:700"' : ''}><td>${r.rank}</td><td>${esc(r.nama)}${r.anda ? ' (Anda)' : ''}</td><td>${esc(r.kota)}</td><td>${esc(r.tier)}</td><td><b>${Number(r.score).toLocaleString('id-ID')}</b></td><td>${r.self_made ? '🌿 Ya' : '🧪 Sandbox'}</td></tr>`;
+      return `<div class="sh-head">${back}<h3>🏆 Peringkat Pemain</h3>${closeBtn}</div>
+        <p class="sh-note">Peringkat semua pemain beta, diperbarui tiap menit${d ? ` · ${d.total} pemain` : ''}. Hanya nama karakter, kota, dan tier yang tampil; email tidak pernah ditampilkan.</p>
         ${d ? `<select id="lbSelect" style="width:100%;min-height:40px;background:#0b1d14;border:1px solid #4d7a5c;border-radius:8px;padding:6px;margin-bottom:10px">${d.boards.map(b => `<option value="${esc(b.id)}" ${b.id === d.board ? 'selected' : ''}>${esc(b.title)} — ${esc(b.metric)}</option>`).join('')}</select>
-        <table class="tbl"><tr><th>#</th><th>Pemain</th><th>Kota</th><th>Tier</th><th>${esc(d.metric)}</th><th>Self-Made</th></tr>
-        ${d.rows.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.nama)}</td><td>${esc(r.kota)}</td><td>${esc(r.tier)}</td><td><b>${Number(r.score).toLocaleString('id-ID')}</b></td><td>${r.self_made ? '🌿 Ya' : '🧪 Sandbox'}</td></tr>`).join('')}</table>` : '<p class="sh-note">Memuat fixture peringkat…</p>'}`;
+        <div style="overflow-x:auto"><table class="tbl"><tr><th>#</th><th>Pemain</th><th>Kota</th><th>Tier</th><th>${esc(d.metric)}</th><th>Self-Made</th></tr>
+        ${d.rows.map(baris).join('')}${d.saya ? `<tr><td colspan="6" style="text-align:center">…</td></tr>${baris(d.saya)}` : ''}</table></div>
+        ${d.rows.length ? '' : '<p class="sh-note">Belum ada pemain di peringkat.</p>'}` : '<p class="sh-note">Memuat peringkat…</p>'}`;
     }
 
     if (mode === 'sandbox_store') {
@@ -736,6 +1053,8 @@
       const st = document.getElementById('status'); if (st) st.textContent = j.pesan || (res.ok ? 'Masukan dihapus.' : 'Gagal menghapus.');
       loadAdminFeedback(); return;
     }
+    if (b.dataset.cardSize && window.TN_STATE) { cardUI.size = b.dataset.cardSize; window.renderSheet && window.renderSheet(); return; }
+    if (b.dataset.cardShare && window.TN_STATE) { shareCardPNG(window.TN_STATE, b.dataset.cardShare); return; }
     if (b.dataset.card && window.TN_STATE) { exportCardPNG(window.TN_STATE, b.dataset.card); return; }
     if (b.id === 'dgKirim') {
       const gc = Math.round(Number(document.getElementById('dgGc').value));
@@ -810,5 +1129,5 @@
     }
   });
 
-  window.TN_FF = { esc, fmtGC, fmtKg, radio, bgm, renderFFSheet, loadCatalog, loadLeaderboard, loadAdmin, loadFeedback, exportCardPNG, loadSponsor, sponsor: spon, loadEvent, event: evt };
+  window.TN_FF = { esc, fmtGC, fmtKg, radio, bgm, renderFFSheet, loadCatalog, loadLeaderboard, loadAdmin, loadFeedback, exportCardPNG, shareCardPNG, renderAchievementCanvas, loadSponsor, sponsor: spon, loadEvent, event: evt };
 })();

@@ -113,6 +113,7 @@ def hentikan(db, sid, kini=None):
 def hapus(db, sid):
     row = db.execute("SELECT nama FROM sponsor WHERE id=?", (sid,)).fetchone()
     perlu(row is not None, "Sponsor tidak ditemukan.")
+    db.execute("DELETE FROM event_sponsor WHERE sponsor_id=?", (sid,))
     db.execute("DELETE FROM sponsor WHERE id=?", (sid,))
     return row[0]
 

@@ -252,12 +252,12 @@ def main():
         k4 = baru4(); k4["hilir"] = [{"id": i} for i in range(G.BANJIR_AMBANG)]; k4["sesi_terakhir"] = t4
         G.settle_waktu(k4, t4 + 600); naik = k4["karma"]
         k4["waktu"] = t4 + 600; G.settle_waktu(k4, t4 + 600 + 86400); offline = k4["karma"]
-        k4["hilir"] = []; G.aksi(k4, {"aksi": "serah_b3"}, t4) if k4["b3_g"] >= 10000 else None
+        k4["hilir"] = []; G.aksi(k4, {"aksi": "serah_b3"}, t4) if k4["b3_g"] >= G.B3_JEMPUT_MIN_G else None
         k4["organik_g"] = 4000; G.aksi(k4, {"aksi": "olah_kompos"}, t4 + 86400)
         check("FF04", "Deploy4 Karma rises from leaked waste only during active play, falls with recovery, God needs <= 25%",
               naik > 0.5 and offline == naik and k4["karma"] < naik and "karma_25" in G.hitung_gsg(k4)["checks"]
               and not any(x["k"] in ("banjir", "hilir") for x in G.ringkasan_ekstra(k4, t4)["karma_sumber"]))
-        b4 = baru4(); b4["b3_g"] = 6000
+        b4 = baru4(); b4["b3_g"] = 3000
         try:
             G.aksi(b4, {"aksi": "serah_b3"}, t4); kecil = True
         except ValueError:
@@ -265,7 +265,7 @@ def main():
         aman_kecil = G.b3_aman(b4)
         b4["b3_g"] = 12000; G.aksi(b4, {"aksi": "serah_b3"}, t4)
         masih = b4["b3_g"]; G.settle_waktu(b4, t4 + G.B3_DATANG_DETIK + 1)
-        check("FF07", "Deploy4 B3 officer collects only from 10 kg; B3 leaves when the officer reaches the warehouse",
+        check("FF07", "Deploy4 B3 officer collects only from 5 kg; B3 leaves when the officer reaches the warehouse",
               not kecil and aman_kecil and masih == 12000 and b4["b3_g"] == 0 and b4["b3_serah_g"] == 12000 and b4["b3_jemput"]["diambil"])
         p4 = baru4(); p4["koin"] = 1_000_000
         G.aksi(p4, {"aksi": "beli_petak"}, t4)
@@ -343,8 +343,9 @@ def main():
               st == 200 and dsb["state"]["wallet"]["self_made_provisional"] is False and dsb["state"]["wallet"]["topup_sandbox_gc"] == 1_000_000)
         st, raw, _, _ = req("GET", "/leaderboard?board=sustainability")
         dlb = json.loads(raw)
-        check("FF22", "Leaderboard returns 14 boards with LOCAL_FIXTURE_ONLY label & no email",
-              st == 200 and dlb["mode"] == "LOCAL_FIXTURE_ONLY" and len(dlb["boards"]) == 14 and b"ff@teranova.local" not in raw)
+        check("FF22", "Leaderboard is LIVE from real players, includes own row, no email/username leaked",
+              st == 200 and dlb["mode"] == "LIVE" and len(dlb["boards"]) == 12 and any(r["anda"] for r in dlb["rows"])
+              and b"ff@teranova.local" not in raw and b'"username"' not in raw)
         st, _, _, _ = req("POST", "/feedback", {"category": "saran", "rating": 5, "message": "Uji coba lokal berjalan mulus"})
         check("FF24", "Feedback stored locally in SQLite", st == 200)
 
@@ -714,6 +715,124 @@ def main():
         v10 = sv["vitality"]
         G.pulih_istirahat(sv, t0 + 500 * G.VIT_PULIH_DETIK)
         check("FF27", "Vitality 0 blocks heavy work; rest +1 per 3 min, capped at 50%", diblok and v10 == 10 and sv["vitality"] == G.VIT_PULIH_MAKS)
+
+        # ---- Audit Hardening Patches (2 Dec 2026) ----
+        # 1. Security headers + gzip JSON response
+        rq_gz = urllib.request.Request(base + "/meta-statis", headers={"Accept-Encoding": "gzip"})
+        with opener.open(rq_gz, timeout=5) as resp_gz:
+            raw_gz = resp_gz.read()
+            hdr_gz = resp_gz.headers
+        check("FF31", "Security headers (X-Frame-Options, Referrer-Policy) + gzip JSON compression",
+              hdr_gz.get("X-Frame-Options") == "SAMEORIGIN" and hdr_gz.get("Referrer-Policy") == "strict-origin-when-cross-origin"
+              and hdr_gz.get("Content-Encoding") == "gzip" and len(gzip.decompress(raw_gz)) > len(raw_gz))
+
+        # 2. Disk-streamed Range 206 media response (anti-OOM on 256 MB VM)
+        rq_rng = urllib.request.Request(base + "/assets/musik/tema_terra_nova.m4a", headers={"Range": "bytes=0-1023"})
+        with opener.open(rq_rng, timeout=5) as resp_rng:
+            raw_rng = resp_rng.read()
+            st_rng = resp_rng.status
+            cr_rng = resp_rng.headers.get("Content-Range", "")
+        check("FF31", "Streaming Range 206 media from disk returns exact 1024 bytes",
+              st_rng == 206 and len(raw_rng) == 1024 and cr_rng.startswith("bytes 0-1023/"))
+
+        # 3. Fly-Client-IP isolates login rate limit per client IP (not shared proxy IP)
+        server.GAGAL_LOGIN.clear()
+        for _ in range(8):
+            rq_bad = urllib.request.Request(base + "/masuk", data=json.dumps({"login": "ff_tester", "password": "wrong"}).encode(),
+                                            headers={"Content-Type": "application/json", "Fly-Client-IP": "203.0.113.10"}, method="POST")
+            try: opener.open(rq_bad, timeout=5)
+            except urllib.error.HTTPError: pass
+        # IP A is now blocked, IP B can still attempt login cleanly!
+        rq_ip_a = urllib.request.Request(base + "/masuk", data=json.dumps({"login": "ff_tester", "password": "Password123!"}).encode(),
+                                         headers={"Content-Type": "application/json", "Fly-Client-IP": "203.0.113.10"}, method="POST")
+        rq_ip_b = urllib.request.Request(base + "/masuk", data=json.dumps({"login": "ff_tester", "password": "Password123!"}).encode(),
+                                         headers={"Content-Type": "application/json", "Fly-Client-IP": "203.0.113.11"}, method="POST")
+        try: opener.open(rq_ip_a, timeout=5); st_a = 200
+        except urllib.error.HTTPError as e: st_a = e.code
+        with opener.open(rq_ip_b, timeout=5) as r_b: st_b = r_b.status
+        check("FF31", "Fly-Client-IP isolates login rate limit per player IP", st_a == 400 and st_b == 200)
+
+        # 4. Anti-laundering in Alun-alun: P2P trade goes to p2p_gc (not earned_gc/operating_profit_gc) & propagates non-Self-Made
+        sp_sell = G.state_awal(1_000_000); sp_sell["diterima"] = True; sp_sell["kompos_g"] = 5000
+        sp_buy = G.state_awal(1_000_000); sp_buy["diterima"] = True; sp_buy["wallet"]["self_made_provisional"] = False
+        A.selesaikan(sp_sell, sp_buy, "kompos", 1000, 500_000, time.time())
+        check("FF31", "Alun-alun anti-laundering: P2P GC separate from earned_gc & propagates non-Self-Made",
+              sp_sell["wallet"]["p2p_gc"] == 500_000 and sp_sell["wallet"]["earned_gc"] == 0
+              and sp_sell["wallet"]["operating_profit_gc"] == 0 and sp_sell["wallet"]["self_made_provisional"] is False)
+        check("FF31", "Alun-alun crop reference price uses actual crop gc_per_kg (Ginseng CR15 > 100k)",
+              A.harga_pasar("panen:CR15", 100) == 150_000 and A.harga_pasar("panen:CR01", 1000) == 6_000)
+
+        # 5. Deleting a sponsor also removes orphan event_sponsor rows
+        import sqlite3 as _sq_sp
+        from engine import sponsor as _SP_DEL, event_sponsor as _EV_DEL
+        _png_del = "data:image/png;base64," + base64.b64encode(bytes([137, 80, 78, 71, 13, 10, 26, 10]) + bytes(64)).decode()
+        with _sq_sp.connect(server.DB_PATH) as _db_sp:
+            _sid_del, _, _ = _SP_DEL.tambah(_db_sp, {"nama": "PT Hapus Uji", "paket": "bulanan", "logo": _png_del})
+            _EV_DEL.buat(_db_sp, {"sponsor_id": _sid_del, "judul": "Ev Hapus", "jenis": "harga_jual", "nilai": 5, "hari": 2})
+            _SP_DEL.hapus(_db_sp, _sid_del)
+            _orphans = _db_sp.execute("SELECT COUNT(*) FROM event_sponsor WHERE sponsor_id=?", (_sid_del,)).fetchone()[0]
+        check("FF31", "Deleting sponsor cleans up linked event_sponsor rows (no orphans)", _orphans == 0)
+
+        # 6. Rate-limit on /daftar blocks abuse after limit
+        server.RATE_DAFTAR.clear()
+        orig_dl = server.DAFTAR_LIMIT_PER_JAM
+        server.DAFTAR_LIMIT_PER_JAM = 2
+        st_reg = []
+        for idx_r in range(3):
+            rq_r = urllib.request.Request(base + "/daftar", data=json.dumps({"username": f"rl_u{idx_r}", "email": f"rl{idx_r}@uji.local", "password": "Password123!"}).encode(),
+                                          headers={"Content-Type": "application/json", "Fly-Client-IP": "198.51.100.9"}, method="POST")
+            try:
+                with urllib.request.urlopen(rq_r, timeout=5) as rr: st_reg.append(rr.status)
+            except urllib.error.HTTPError as e:
+                st_reg.append(e.code)
+        server.DAFTAR_LIMIT_PER_JAM = orig_dl
+        check("FF31", "Rate limit on /daftar blocks 3rd registration over cap", st_reg == [200, 200, 400], str(st_reg))
+
+        # ---- Accounting Zero-Drift + Solar Panel & Machinery Purchase Audit (FF32) ----
+        sa = G.state_awal(5_000_000)
+        sa["waktu"] = time.time()
+        G.aksi(sa, {"aksi": "terima", "nama": "AuditAngka", "kota": "Bandung", "gender": "pria"}, sa["waktu"])
+        # 1. Buy solar panel (DRE-001 450k), PLTS pico (DRE-002 1.5M), battery (DRE-075 900k), Bak Organik (MCH-007 250k), Timbangan (MCH-003 85k)
+        G.aksi(sa, {"aksi": "beli_mesin", "machine_id": "DRE-001"}, sa["waktu"])
+        G.aksi(sa, {"aksi": "beli_mesin", "machine_id": "DRE-002"}, sa["waktu"])
+        G.aksi(sa, {"aksi": "beli_mesin", "machine_id": "DRE-075"}, sa["waktu"])
+        G.aksi(sa, {"aksi": "beli_mesin", "machine_id": "MCH-007"}, sa["waktu"])
+        G.aksi(sa, {"aksi": "beli_mesin", "machine_id": "MCH-003"}, sa["waktu"])
+        solar_uids = [m["uid"] for m in sa["machines_owned"] if m["canonical_id"] in ("DRE-001", "DRE-002")]
+        check("FF32", "Solar panels (DRE-001, DRE-002) & machines purchased, auto-placed, and battery cap expanded",
+              len(solar_uids) == 2 and all(m.get("pos") for m in sa["machines_owned"] if m["uid"] in solar_uids)
+              and sa["energy"]["battery_cap_wh"] == 1500)
+        # 2. Effective price in meta.harga_produk EXACTLY matches actual GC received (Timbangan +5% + Event Sponsor +10%)
+        sa["kompos_g"] += 2000; sa["total_masuk_g"] += 2000
+        cfg_ev2 = dict(G.DEFAULT_CONFIG, event_bonus={"harga_jual": 10})
+        meta_ev2 = G.ringkasan_ekstra(sa, sa["waktu"], cfg_ev2)
+        shown_gc = meta_ev2["harga_produk"]["kompos"]["gc"]
+        k0_ev = sa["koin"]
+        G.aksi(sa, {"aksi": "jual_kompos"}, sa["waktu"], cfg_ev2)
+        got_gc = sa["koin"] - k0_ev
+        check("FF32", "Displayed meta.harga_produk EXACTLY matches actual GC received (+5% timbangan +10% event)",
+              shown_gc == got_gc == 4042, f"shown={shown_gc}, got={got_gc}")
+        # 3. Bak Organik (MCH-007) reported in meta.organik_bak_g + eating harvested crop tracked in dimakan_g -> ZERO mass drift!
+        sa["organik_g"] += 5000; sa["total_masuk_g"] += 5000
+        sa["panen_map"]["CR01"] = 200; sa["biomassa_panen_g"] += 200
+        meta_bak = G.ringkasan_ekstra(sa, sa["waktu"])
+        G.aksi(sa, {"aksi": "makan", "item_id": "CR01"}, sa["waktu"])
+        m_lhs = sa["total_masuk_g"] + sa["biomassa_panen_g"]
+        m_rhs = G.gudang_terpakai_g(sa) + meta_bak["organik_bak_g"] + sa["uap_terkendali_g"] + sa["b3_serah_g"] + sa["terjual_g"] + sa["dipakai_kebun_g"] + sa["dimakan_g"]
+        check("FF32", "Zero mass drift including Bak Organik (MCH-007) & eaten harvest (dimakan_g)",
+              meta_bak["organik_bak_g"] == 5000 and sa["dimakan_g"] == 200 and m_lhs == m_rhs,
+              f"lhs={m_lhs}g, rhs={m_rhs}g")
+        # 4. Selling used solar panel recorded in wallet.used_sale_gc -> ZERO wallet drift!
+        G.aksi(sa, {"aksi": "jual_mesin_bekas", "uid": solar_uids[0]}, sa["waktu"])
+        w = sa["wallet"]
+        w_exp = sa["starter_gc_initial"] + w["earned_gc"] + w["grant_gc"] + w["topup_sandbox_gc"] + w.get("donasi_gc", 0) + w.get("p2p_gc", 0) + w.get("used_sale_gc", 0) - w["expenses_gc"]
+        check("FF32", "Zero wallet drift after buying & selling used solar panel (used_sale_gc tracked)",
+              sa["koin"] == w_exp and w.get("used_sale_gc", 0) > 0, f"koin={sa['koin']}, expected={w_exp}")
+        # 5. Crop sell price & quota exposed in meta.harga_panen
+        sa["panen_map"]["CR01"] = 400
+        meta_hp = G.ringkasan_ekstra(sa, sa["waktu"])
+        check("FF32", "meta.harga_panen exposes exact crop sell estimate & remaining daily quota",
+              meta_hp["harga_panen"].get("CR01") == [2400, 2000], str(meta_hp["harga_panen"]))
 
         # JS syntax checks
         for f in ["web/landing.html", "web/index.html"]:

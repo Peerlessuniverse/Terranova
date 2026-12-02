@@ -44,7 +44,7 @@
     ['rak', /rak|modul bsf|pemisah maggot/],
     ['surya', /surya|solar|plts|panel fleksibel/],
     ['angin', /hawt|savonius|darrieus|vawt|anemometer|turbin angin/],
-    ['kincir', /hidro|kincir|pelton|turgo|crossflow|francis|kaplan|propeller|archimedes|hidrokinetik|pasang surut|gelombang/],
+    ['kincir', /hidro|hydro|kincir|pelton|turgo|crossflow|francis|kaplan|propeller|archimedes|hidrokinetik|pasang surut|gelombang/],
     ['kabinet', /baterai|inverter|controller|mppt|meter|panel (distribusi|proteksi)|ems\b|energy management|proteksi|transformer|kontrol|stasiun pengisian|monitoring|sensor|smart|audit kit|weather/],
     ['tungku', /insinerator|furnace|kiln|smelter|boiler|pengering|dryer|pirolisis|gasifier|oven|biochar|refinery|grate|fluidized|flare/],
     ['genset', /genset|generator|chp|engine|fuel cell|teg\b|teg |stirling|orc|rankine|steam turbine|turbine/],
@@ -152,7 +152,7 @@
       for (let z = 0; z <= 30; z += 11) kotak(g, x, y, 16 * k, 6 * k, 1.5 * k, '#9aa3ab', '#6b737a', '#555c62', z * k);
       [[-9, 2, P.a], [3, 2, '#c49a5a'], [-4, 13, '#c49a5a'], [8, 13, P.x], [-8, 24, P.b]].forEach(([dx, z, c]) => kotak(g, x + dx * k, y + dx * 0.2 * k, 4 * k, 4 * k, 7 * k, c, c, 'rgba(0,0,0,.25)', (z + 1.5) * k));
     },
-    surya(g, x, y, k, P) {
+    surya(g, x, y, k, P, t) {
       kotak(g, x - 14 * k, y - 1 * k, 1.5 * k, 1.5 * k, 9 * k, '#777', '#555', '#444'); kotak(g, x + 14 * k, y - 1 * k, 1.5 * k, 1.5 * k, 33 * k, '#777', '#555', '#444');
       const A = [x - 22 * k, y - 4 * k], B = [x + 6 * k, y - 18 * k], C = [x + 22 * k, y - 22 * k], D = [x - 6 * k, y - 8 * k];
       const L = (p, q, f) => [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f];
@@ -161,13 +161,22 @@
       g.strokeStyle = 'rgba(200,230,255,.6)'; g.lineWidth = 1;
       for (let i = 1; i < 4; i++) { const p = L(pa, pb, i / 4), q = L(pd, pc, i / 4); g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke(); }
       for (let i = 1; i < 2; i++) { const p = L(pa, pd, i / 2), q = L(pb, pc, i / 2); g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke(); }
-      g.fillStyle = 'rgba(255,255,255,.22)'; poly(g, [pa, L(pa, pd, .35), L(pb, pc, .35), pb], 'rgba(255,255,255,.18)');
+      // animated sunlight shimmer sweep across solar cells
+      const s0 = t ? ((t / 95) % 1) * 0.72 : 0.05;
+      poly(g, [L(pa, pd, s0), L(pa, pd, s0 + 0.24), L(pb, pc, s0 + 0.24), L(pb, pc, s0)], 'rgba(255,248,200,.26)');
     },
     angin(g, x, y, k, P, t, nama) {
       const vawt = /savonius|darrieus|vawt/.test(nama), ane = /anemometer/.test(nama);
       kotak(g, x, y, 5 * k, 5 * k, 3 * k, '#888', '#666', '#555');
       g.fillStyle = '#d7dde2'; g.fillRect(x - 1.5 * k, y - 46 * k, 3 * k, 44 * k);
       const hy = y - 48 * k, a = t / 9;
+      if (t) {
+        g.strokeStyle = 'rgba(180,240,255,.35)'; g.lineWidth = 1.2;
+        for (let i = 0; i < 2; i++) {
+          const wx = x - 18 * k + ((t * 0.9 + i * 18) % 36) * k, wy = hy - 6 * k + i * 10 * k;
+          g.beginPath(); g.moveTo(wx, wy); g.lineTo(wx + 9 * k, wy - 1.5 * k); g.stroke();
+        }
+      }
       if (ane) { for (let i = 0; i < 3; i++) { const ang = a + i * 2.09; g.fillStyle = '#e4e4e4'; g.beginPath(); g.arc(x + Math.cos(ang) * 8 * k, hy + Math.sin(ang) * 3 * k, 3 * k, 0, 7); g.fill(); } return; }
       if (vawt) {
         const w = Math.cos(a) * 9 * k;
@@ -212,13 +221,16 @@
       asap(g, x - 9 * k, y - 32 * k, k * 0.8, t);
       g.fillStyle = '#ffe14d'; g.font = `bold ${9 * k}px system-ui`; g.textAlign = 'center'; g.fillText('⚡', x - 7 * k, y - 4 * k);
     },
-    tangki(g, x, y, k, P) {
+    tangki(g, x, y, k, P, t) {
+      const nafas = t ? Math.sin(t / 22) * 0.9 * k : 0;
       silinder(g, x, y, 16 * k, 20 * k, P.a, P.c, P.b);
-      g.fillStyle = P.x; g.beginPath(); g.ellipse(x, y - 20 * k, 16 * k, 8 * k, 0, Math.PI, 0); g.lineTo(x + 16 * k, y - 20 * k);
-      g.ellipse(x, y - 20 * k, 16 * k, 13 * k, 0, 0, Math.PI, true); g.fill();
-      g.fillStyle = P.x; g.beginPath(); g.ellipse(x, y - 20 * k, 16 * k, 12 * k, 0, Math.PI, 0); g.fill();
+      g.fillStyle = P.x; g.beginPath(); g.ellipse(x, y - 20 * k, 16 * k, (12 + nafas) * k, 0, Math.PI, 0); g.fill();
       g.strokeStyle = 'rgba(0,0,0,.25)'; g.stroke();
       g.strokeStyle = '#777'; g.lineWidth = 2 * k; g.beginPath(); g.moveTo(x + 15 * k, y - 8 * k); g.lineTo(x + 22 * k, y - 4 * k); g.lineTo(x + 22 * k, y + 2 * k); g.stroke();
+      if (t) {
+        const p = (t / 40) % 1;
+        g.fillStyle = '#7bff9e'; g.beginPath(); g.arc(x + (15 + p * 7) * k, y - (8 - p * 4) * k, 1.8 * k, 0, 7); g.fill();
+      }
     },
     press(g, x, y, k, P) {
       kotak(g, x, y, 13 * k, 9 * k, 4 * k, '#666', '#555', '#444');
@@ -281,5 +293,89 @@
     return (ikonCache[id] = c.toDataURL('image/png'));
   }
 
-  window.TN_MESIN = { jenis, gambar, ikon };
+  // ---- Animasi kabel & pulsa aliran listrik dari pembangkit (surya/angin/hidro/biogas) -> baterai -> rumah
+  function _kabel(g, ax, ay, bx, by, warna, aktif, t, speed, reduced) {
+    const mx = (ax + bx) / 2, my = (ay + by) / 2 - Math.min(48, Math.hypot(bx - ax, by - ay) * 0.14);
+    g.save();
+    // kabel tipis dasar
+    g.strokeStyle = aktif ? 'rgba(20,38,30,.55)' : 'rgba(20,38,30,.28)';
+    g.lineWidth = 3;
+    g.beginPath(); g.moveTo(ax, ay); g.quadraticCurveTo(mx, my, bx, by); g.stroke();
+    g.strokeStyle = aktif ? warna : 'rgba(180,200,190,.28)';
+    g.globalAlpha = aktif ? 0.42 : 0.25;
+    g.lineWidth = 1.6;
+    g.beginPath(); g.moveTo(ax, ay); g.quadraticCurveTo(mx, my, bx, by); g.stroke();
+    if (aktif && !reduced && t > 0) {
+      g.globalAlpha = 1;
+      const n = Math.max(2, Math.min(4, Math.floor(Math.hypot(bx - ax, by - ay) / 140) + 1));
+      for (let i = 0; i < n; i++) {
+        const u = ((t * speed + i / n) % 1);
+        const iu = 1 - u;
+        const px = iu * iu * ax + 2 * iu * u * mx + u * u * bx;
+        const py = iu * iu * ay + 2 * iu * u * my + u * u * by;
+        // halo lembut
+        g.fillStyle = warna; g.globalAlpha = 0.28;
+        g.beginPath(); g.arc(px, py, 7.5, 0, 7); g.fill();
+        // inti pulsa terang
+        g.globalAlpha = 0.95; g.fillStyle = '#ffffff';
+        g.beginPath(); g.arc(px, py, 3, 0, 7); g.fill();
+      }
+    }
+    g.restore();
+  }
+
+  function aliranEnergi(g, alat, rumah, t, opt) {
+    if (!alat || !alat.length || !rumah) return;
+    opt = opt || {};
+    const bat = alat.find(a => a.J && a.J.key === 'kabinet' && !a.drag);
+    const genset = alat.find(a => a.J && a.J.key === 'genset' && !a.drag);
+    const tujuan = bat ? { x: bat.x, y: bat.y - bat.r * 0.8 } : rumah;
+    let adaAliranKeRumah = false;
+
+    alat.forEach(a => {
+      if (!a.J || a.drag) return;
+      const k = a.J.key;
+      const sx = a.x, sy = a.y - a.r * (k === 'angin' ? 1.8 : 0.75);
+      if (k === 'surya') {
+        const on = !opt.malam;
+        _kabel(g, sx, sy, tujuan.x, tujuan.y, '#ffe066', on, t, 0.0085, opt.reduced);
+        if (on) adaAliranKeRumah = true;
+      } else if (k === 'angin') {
+        _kabel(g, sx, sy, tujuan.x, tujuan.y, '#66e8ff', true, t, 0.0105, opt.reduced);
+        adaAliranKeRumah = true;
+      } else if (k === 'kincir') {
+        _kabel(g, sx, sy, tujuan.x, tujuan.y, '#4ce6d8', true, t, 0.009, opt.reduced);
+        adaAliranKeRumah = true;
+      } else if (k === 'genset') {
+        const on = !!opt.biogas;
+        _kabel(g, sx, sy, tujuan.x, tujuan.y, '#ffaa44', on, t, 0.0095, opt.reduced);
+        if (on) adaAliranKeRumah = true;
+      } else if (k === 'tangki' && /biogas|digester/i.test((a.I && a.I.nama) || '')) {
+        const on = !!opt.biogas;
+        const dst = genset ? { x: genset.x, y: genset.y - genset.r * 0.6 } : tujuan;
+        _kabel(g, sx, sy, dst.x, dst.y, '#7bff9e', on, t, 0.0075, opt.reduced);
+        if (on && !genset) adaAliranKeRumah = true;
+      }
+    });
+
+    // Jika ada baterai terpasang: alirkan dari Baterai -> Rumah (baik siang saat mengisi maupun malam dari daya simpanan!)
+    if (bat) {
+      const batOn = adaAliranKeRumah || (opt.bateraiWh || 0) > 0;
+      _kabel(g, tujuan.x, tujuan.y, rumah.x, rumah.y, opt.malam ? '#8affb0' : '#ffe47a', batOn, t, 0.009, opt.reduced);
+      if (batOn) adaAliranKeRumah = true;
+    }
+
+    // Titik meteran listrik kecil di rumah saat menerima daya
+    if (adaAliranKeRumah && !opt.reduced && t > 0) {
+      const pulse = 0.55 + 0.35 * Math.sin(t / 10);
+      g.save();
+      g.fillStyle = opt.malam ? `rgba(138,255,176,${pulse * 0.45})` : `rgba(255,228,122,${pulse * 0.4})`;
+      g.beginPath(); g.arc(rumah.x, rumah.y, 12, 0, 7); g.fill();
+      g.fillStyle = '#fff9d6'; g.font = 'bold 13px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('⚡', rumah.x, rumah.y);
+      g.restore();
+    }
+  }
+
+  window.TN_MESIN = { jenis, gambar, ikon, aliranEnergi };
 })();

@@ -118,6 +118,13 @@ button:disabled{opacity:.48;cursor:not-allowed}
 
 #status{transition:opacity .5s ease}
 #status.fade{opacity:0}
+#taruhBar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom));z-index:30;display:flex;align-items:center;gap:12px;width:max-content;max-width:min(94vw,520px);background:rgba(10,31,24,.94);border:2px solid #ffe066;border-radius:14px;padding:8px 10px 8px 14px;box-shadow:0 8px 24px #000a;animation:taruhPulse 1.6s ease-in-out infinite}
+#taruhBar[hidden]{display:none}
+#taruhBar span{display:flex;flex-direction:column;font-size:14px;line-height:1.25}
+#taruhBar small{opacity:.85;font-size:12px}
+#taruhBar button{min-height:40px;padding:6px 12px;border-radius:10px;border:1px solid #e57373;background:#3a1616;color:#ffd6d6;font-weight:700;white-space:nowrap}
+@keyframes taruhPulse{50%{box-shadow:0 8px 24px #000a,0 0 0 4px rgba(255,224,102,.25)}}
+@media (prefers-reduced-motion:reduce){#taruhBar{animation:none}}
 /* ===== Evaluasi 1: arrival sequence, menu, badges ===== */
 [hidden]{display:none!important}
 #top,#nav,#gaiaBar,#status{transition:opacity .8s ease}
@@ -614,10 +621,10 @@ button.link{min-height:0;padding:0 4px;background:none;border:none;color:var(--g
 </div>
 
 <script src="/assets/tn_avatar.js?v=a6"></script>
-<script src="/assets/tn_mesin.js?v=e4"></script>
+<script src="/assets/tn_mesin.js?v=e5"></script>
 <script src="/assets/tn_suara.js?v=c1"></script>
 <script src="/assets/tn_istilah.js?v=2"></script>
-<script src="/assets/ff_modules.js?v=b7"></script>
+<script src="/assets/ff_modules.js?v=c1"></script>
 <script>
 const el = id => document.getElementById(id);
 const esc = s => (window.TN_FF ? window.TN_FF.esc(s) : String(s ?? ''));
@@ -1237,8 +1244,8 @@ function sheetKios(id, s, closeBtn) {
   }
   let atas = sapa;
   if (id === 'tani') {
-    const panen = Object.entries(s.panen_map || {}).filter(([, gr]) => gr > 0);
-    atas += `<h4 class="sh-sub">🥬 Jual hasil kebun</h4>${panen.length ? `<div class="grid">${panen.map(([cid, gr]) => `<button class="act hint" data-a="jual_panen_crop" data-crop="${cid}"><b>🥬 ${esc(nm(cid))} (${gr} g)</b><small>Jual ke Pasar Tani (batas harian)</small></button>`).join('')}</div>` : '<p class="sh-note">Belum ada hasil panen. Tanam benih di Kebun dulu.</p>'}<h4 class="sh-sub">🌱 Beli benih</h4>`;
+    const panen = Object.entries(s.panen_map || {}).filter(([, gr]) => gr > 0), hpan = meta.harga_panen || {};
+    atas += `<h4 class="sh-sub">🥬 Jual hasil kebun</h4>${panen.length ? `<div class="grid">${panen.map(([cid, gr]) => { const inf = hpan[cid]; return `<button class="act hint" data-a="jual_panen_crop" data-crop="${cid}"><b>🥬 ${esc(nm(cid))} (${gr} g)</b><small>${inf ? `💰 +${inf[0].toLocaleString('id-ID')} GC · sisa kuota ${fmtKg(inf[1])}/hari` : 'Jual ke Pasar Tani (batas harian)'}</small></button>`; }).join('')}</div>` : '<p class="sh-note">Belum ada hasil panen. Tanam benih di Kebun dulu.</p>'}<h4 class="sh-sub">🌱 Beli benih</h4>`;
   }
   if (id === 'bengkel') atas += `<p class="sh-note">💡 Alat yang dibeli langsung tampil di lahanmu dan bekerja selama terpasang. <button type="button" data-open="lahan" style="min-height:30px;padding:2px 10px">🔁 Jual alat bekas</button></p>`;
   window.TN_KIOS = { id, kind: k.kind, cat: k.cat, judul: k.judul, atas };
@@ -1252,9 +1259,9 @@ function sheetBendaGudang(s) {
   return `<h4 class="sh-sub">🪑 Pasang di Lahan</h4>
     <div class="grid">
       <div class="card-box"><b>🪴 Pot Daur Ulang · ${nPot} pot</b><small>1 pot = 850 g pot plastik buatanmu. Pasang di lahan untuk menanam sayur skala mikro (lebih cepat, hasil ½ petak).</small>
-        <button class="act ${nPot ? 'hint' : ''}" data-a="pasang_benda" data-jenis="pot" ${nPot ? '' : 'disabled'}><b>🪴 Pasang pot</b><small>${nPot ? 'Muncul di lahan, bisa diseret' : 'Buat pot dari plastik di Pabrik'}</small></button></div>
+        <button class="act ${nPot ? 'hint' : ''}" data-a="pasang_benda" data-jenis="pot" ${nPot ? '' : 'disabled'}><b>🪴 Pasang pot</b><small>${nPot ? 'Pilih, lalu ketuk lokasi di lahan' : 'Buat pot dari plastik di Pabrik'}</small></button></div>
       ${ada.map(([k, n]) => `<div class="card-box"><b>${K[k].ik} ${esc(K[k].nama)} · ${n} buah</b><small>Hiasan lahan · bisa juga dijual di lapak Alun-alun</small>
-        <button class="act" data-a="pasang_benda" data-jenis="${k}"><b>📍 Pasang di lahan</b><small>Tekan &amp; seret untuk memindahkan</small></button></div>`).join('')}
+        <button class="act" data-a="pasang_benda" data-jenis="${k}"><b>📍 Pasang di lahan</b><small>Pilih, lalu ketuk lokasi di lahan</small></button></div>`).join('')}
       ${ada.length ? '' : '<p class="sh-note">Belum ada barang kreasi. Buat di kios 🪑 Transformasi Sampah, Pasar Kota.</p>'}
     </div>`;
 }
@@ -1264,7 +1271,8 @@ function sheetBenda(uid, s, closeBtn) {
   if (b.jenis !== 'pot') {
     const r = (meta.kreasi || {})[b.jenis] || {};
     return `<div class="sh-head"><h3>${r.ik || '📦'} ${esc(r.nama || 'Benda')}</h3>${closeBtn}</div>
-      <p class="sh-note">${esc(r.info || '')}</p><p class="sh-note">🖐️ Tekan &amp; seret di lahan untuk memindahkan.</p>
+      <p class="sh-note">${esc(r.info || '')}</p>
+      <div class="menu-row"><button class="act hint" data-taruh="${uid}"><b>✋ Pindahkan</b><small>Lalu ketuk lokasi baru di lahan</small></button></div>
       <div class="menu-row"><button class="act" data-a="simpan_benda" data-uid="${uid}"><b>📦 Simpan ke gudang</b><small>Bisa dijual di lapak Alun-alun</small></button></div>`;
   }
   const benih = Object.entries(s.benih_map || {}).filter(([cid, v]) => v > 0 && !(meta.crop_langka || []).includes(cid));
@@ -1273,6 +1281,7 @@ function sheetBenda(uid, s, closeBtn) {
     <p class="sh-note">Pot dari plastik daur ulang buatanmu. Tanaman di pot tumbuh ${Math.round((1 - ((meta.pot || {}).tumbuh || 0.6)) * 100)}% lebih cepat, hasilnya ½ dari petak. Pot bisa diseret ke mana saja di lahan.</p>
     <div class="card-box">${!b.ditanam ? `<b>Pot kosong</b>${benih.length ? `<div class="grid">${benih.slice(0, 6).map(([cid, n]) => `<button class="act" data-a="tanam_pot" data-uid="${uid}" data-crop="${cid}">🌱 Tanam ${esc(nm(cid))}<small>Stok benih: ${n}</small></button>`).join('')}</div>` : '<small>Benih habis. Beli benih di Kios Tani, Pasar Kota.</small>'}`
       : left > 0 ? `<b>🌱 ${esc(nm(b.tanaman_id))}</b><small>${left} detik lagi</small>` : `<b>🌾 ${esc(nm(b.tanaman_id))} siap dipanen!</b><button class="act hint" data-a="panen_pot" data-uid="${uid}"><b>🧺 Panen</b><small>Masuk gudang</small></button>`}</div>
+    <div class="menu-row"><button class="act" data-taruh="${uid}"><b>✋ Pindahkan pot</b><small>Lalu ketuk lokasi baru di lahan</small></button></div>
     ${b.ditanam ? '' : `<div class="menu-row"><button class="act" data-a="simpan_benda" data-uid="${uid}"><b>📦 Simpan pot ke gudang</b><small>Kembali menjadi 850 g pot</small></button></div>`}`;
 }
 
@@ -1362,7 +1371,7 @@ function nextGuidance(s) {
   const plots = [s, ...(s.petak || [])];
   if (plots.some(p => p.ditanam && plotLeft(p) <= 0)) return { tab: 'kebun', text: 'Ada tanaman yang sudah matang! Buka Kebun untuk panen.' };
   if (s.campuran_g >= 1000) return { tab: 'pabrik', text: 'Kantong sampah campur menunggu di Area Pilah. Pilah menjadi 6 fraksi sekarang.' };
-  if (s.b3_g >= 10000 && !(s.b3_jemput && srvNow() < s.b3_jemput.t_selesai)) return { tab: 'pabrik', text: 'Limbah B3-mu sudah 10 kg. Panggil petugas B3 berizin di Pabrik untuk menjemputnya.' };
+  if (s.b3_g >= 5000 && !(s.b3_jemput && srvNow() < s.b3_jemput.t_selesai)) return { tab: 'pabrik', text: 'Limbah B3-mu sudah 5 kg. Panggil petugas B3 berizin di Pabrik untuk menjemputnya.' };
   if (s.organik_g >= 2000) return { tab: 'pabrik', text: 'Olah 2 kg bahan organik menjadi kompos.' };
   if (s.plastik_g >= 1000) return { tab: 'pabrik', text: 'Plastikmu sudah 1 kg. Olah menjadi pelet atau pot daur ulang.' };
   if (plots.some(p => !p.ditanam) && s.benih > 0 && s.kompos_g >= 1000) return { tab: 'kebun', text: 'Tanam benih di kebun dan pakai kompos buatanmu.' };
@@ -1492,7 +1501,7 @@ function renderSheet() {
     fr.residu.aksi = `<small class="frk-n">Disimpan · kurangi dengan Tong Residu</small>`;
     const jb = s.b3_jemput, jalanB3 = jb && srvNow() < jb.t_selesai;
     fr.b3.aksi = jalanB3 ? `<small class="frk-n">🚶 Petugas B3 ${srvNow() < jb.t_ambil ? 'menuju gudang…' : 'membawa B3 ke pengolah berizin'}</small>`
-      : `<button class="act warn" data-a="serah_b3" ${s.b3_g >= 10000 ? '' : 'disabled'}><b>☣️ Panggil Petugas</b><small>${s.b3_g >= 10000 ? 'Jemput ke pengolah berizin' : `Min. 10 kg · ${(s.b3_g / 1000).toLocaleString('id-ID', { maximumFractionDigits: 1 })}/10 kg`}</small></button>`;
+      : `<button class="act warn" data-a="serah_b3" ${s.b3_g >= 5000 ? '' : 'disabled'}><b>☣️ Panggil Petugas</b><small>${s.b3_g >= 5000 ? 'Jemput ke pengolah berizin' : `Min. 5 kg · ${(s.b3_g / 1000).toLocaleString('id-ID', { maximumFractionDigits: 1 })}/5 kg`}</small></button>`;
     body = `<div class="sh-head"><h3>🏭 Pabrik Pengolahan</h3>${closeBtn}</div>
       <div class="alur">
         <div class="frk campur ${fr.campuran.naik ? 'naik' : ''}" style="--fc:#8a6a3a"><span class="fi">🗑️</span><b>Sampah Campur</b><strong>${fmtKg(s.campuran_g)}</strong>${fr.campuran.naik ? `<em>+${fmtKg(fr.campuran.naik)}</em>` : ''}
@@ -1513,13 +1522,13 @@ function renderSheet() {
     const kotak = f => `<div class="frk" style="--fc:${f.c}"><span class="fi">${f.i}</span><b>${f.nama}</b><strong>${f.b3 ? f.g + ' g' : fmtKg(f.g)}</strong></div>`;
     const panen = Object.entries(s.panen_map || {}).filter(([, g]) => g > 0);
     body = `<div class="sh-head"><h3>📦 Gudang</h3>${closeBtn}</div>
-      <div class="kap"><div><b>Terisi ${fmtKg(meta.gudang_terpakai_g)} / ${fmtKg(meta.gudang_kap_g)}</b><small>${pct >= 90 ? '⚠️ Hampir penuh: olah atau jual dulu' : 'Masih ada ruang'}</small></div><i><em style="width:${pct}%;background:${pct >= 90 ? '#e0603a' : pct >= 70 ? '#e0b03a' : '#5fbf5a'}"></em></i></div>
+      <div class="kap"><div><b>Terisi ${fmtKg(meta.gudang_terpakai_g)} / ${fmtKg(meta.gudang_kap_g)}</b><small>${pct >= 90 ? '⚠️ Hampir penuh: olah atau jual dulu' : 'Masih ada ruang'}${meta.organik_bak_g ? ` · +${fmtKg(meta.organik_bak_g)} di Bak Organik` : ''}</small></div><i><em style="width:${pct}%;background:${pct >= 90 ? '#e0603a' : pct >= 70 ? '#e0b03a' : '#5fbf5a'}"></em></i></div>
       <h4 class="sh-sub">Bahan</h4><div class="frk-row gd">${['campuran', 'organik', 'plastik', 'kertas', 'logam_kaca', 'residu', 'b3'].map(k => kotak(fr[k])).join('')}</div>
       <h4 class="sh-sub">Produk &amp; Panen</h4><div class="frk-row produk">${['kompos', 'pelet', 'pot'].map(k => kotak(fr[k])).join('')}${panen.map(([cid, g]) => kotak({ c: '#5f9a3c', i: '🥬', nama: esc(nm(cid)), g })).join('')}</div>
       ${sheetBendaGudang(s)}
       <div class="menu-row">
         <button type="button" data-open="neraca">📒 Catatan Gudang</button>
-        ${meta.harga_gudang ? `<button class="act" data-a="tambah_gudang"><b>➕ Perluas Gudang</b><small>+250 kg · ${meta.harga_gudang.toLocaleString('id-ID')} GC</small></button>` : '<button type="button" disabled>✓ Gudang sudah maksimal</button>'}
+        ${meta.harga_gudang ? `<button class="act" data-a="tambah_gudang"><b>➕ Perluas Gudang</b><small>+100 kg · ${meta.harga_gudang.toLocaleString('id-ID')} GC</small></button>` : '<button type="button" disabled>✓ Gudang sudah maksimal</button>'}
         <button type="button" data-tab="pabrik">🏭 Ke Pabrik</button>
       </div>`;
   } else if (sheetMode === 'kebun') {
@@ -1585,7 +1594,7 @@ function renderSheet() {
       <div class="menu-row" style="margin:0 0 10px"><button type="button" data-tab="pasar">🏪 Kunjungi kios di Pasar Kota</button><button type="button" data-open="lahan">🔧 Jual Mesin Bekas / Recovery Kas</button></div>
       <p class="sh-note">💡 Tombol menyala bila stokmu cukup untuk satu lot. Harga mengikuti pasar kota hari ini.</p>
       <div class="grid">${items.map(([k, n, h, stk, ok]) => `<button class="act ${ok ? 'hint' : ''}" data-a="jual_${k}" ${ok ? '' : 'disabled'}><b>${n}</b><small>💰 +${h.toLocaleString('id-ID')} GC · stok ${stk}</small></button>`).join('')}
-      ${cropsHave.map(([cid, gr]) => `<button class="act" data-a="jual_panen_crop" data-crop="${cid}"><b>🥬 ${esc(nm(cid))} (${gr} g)</b><small>Jual ke Pasar Tani (batas harian)</small></button>`).join('')}</div>`;
+      ${cropsHave.map(([cid, gr]) => { const inf = (meta.harga_panen || {})[cid]; return `<button class="act" data-a="jual_panen_crop" data-crop="${cid}"><b>🥬 ${esc(nm(cid))} (${gr} g)</b><small>${inf ? `💰 +${inf[0].toLocaleString('id-ID')} GC · sisa kuota ${fmtKg(inf[1])}/hari` : 'Jual ke Pasar Tani (batas harian)'}</small></button>`; }).join('')}</div>`;
   } else if (sheetMode === 'menu') {
     const gtDone = (s.gt_claimed || []).length, prDone = (s.pr_claimed || []).length;
     const nKlaim = (meta.gt_missions || []).filter(m => m.can_claim).length + (meta.pr_missions || []).filter(m => m.can_claim).length;
@@ -1665,7 +1674,7 @@ function renderSheet() {
         <div class="card-box"><img class="up-img" src="/assets/sprites/garden_${np < 3 ? 4 : 3}.webp" alt=""><b>Petak tanam baru</b>
           <small>${np}/3 petak tambahan dimiliki.</small>
           ${meta.harga_petak ? `<button class="act" data-a="beli_petak">Bangun Petak<small>${meta.harga_petak.toLocaleString('id-ID')} GC</small></button>` : '<small>✓ Semua petak sudah dibangun</small>'}</div>
-        <div class="card-box"><b>📦 Perluasan gudang</b><small>Kapasitas sekarang ${fmtKg(meta.gudang_kap_g)} (+250 kg/tahap).</small>
+        <div class="card-box"><b>📦 Perluasan gudang</b><small>Kapasitas sekarang ${fmtKg(meta.gudang_kap_g)} (+100 kg/tahap).</small>
           ${meta.harga_gudang ? `<button class="act" data-a="tambah_gudang">Perluas Gudang<small>${meta.harga_gudang.toLocaleString('id-ID')} GC</small></button>` : '<small>✓ Gudang maksimal</small>'}</div>
         ${owned.map(m => kartuAlat(m, false)).join('')}
       </div>`;
@@ -1677,8 +1686,10 @@ function renderSheet() {
         <tr><th>Kategori</th><th>Massa</th><th>Keterangan</th></tr>
         <tr><td>Total Masuk</td><td><b>${fmtKg(s.total_masuk_g)}</b></td><td>Sampah dipungut, sungai apung, kargo, &amp; insiden</td></tr>
         <tr><td>Gudang Aktif</td><td>${fmtKg(meta.gudang_terpakai_g)} / ${fmtKg(meta.gudang_kap_g)}</td><td>Campuran, 6 fraksi, produk jadi &amp; panen</td></tr>
-        <tr><td>Terjual di Pasar</td><td>${fmtKg(s.terjual_g || 0)}</td><td>Keluar sah melalui penjualan NPC</td></tr>
+        ${meta.organik_bak_g ? `<tr><td>Bak Organik (MCH-007)</td><td>${fmtKg(meta.organik_bak_g)}</td><td>Organik tersimpan di bak terpisah (tidak membebani gudang)</td></tr>` : ''}
+        <tr><td>Terjual di Pasar</td><td>${fmtKg(s.terjual_g || 0)}</td><td>Keluar sah melalui penjualan NPC &amp; Alun-alun</td></tr>
         <tr><td>Dipakai di Kebun</td><td>${fmtKg(s.dipakai_kebun_g || 0)}</td><td>Kompos untuk pemupukan (biomassa panen: ${fmtKg(s.biomassa_panen_g || 0)})</td></tr>
+        ${(s.dimakan_g || 0) > 0 ? `<tr><td>Dikonsumsi (Panen)</td><td>${fmtKg(s.dimakan_g)}</td><td>Sayur panen sendiri yang dimakan untuk vitalitas</td></tr>` : ''}
         <tr><td>Aliran Terkendali (Air/Gas)</td><td>${fmtKg(s.uap_terkendali_g)}</td><td>Air & uap dari proses olah, tercatat, tidak hilang</td></tr>
         <tr><td>Residu Tersimpan</td><td>${fmtKg(s.residu_g)}</td><td>Belum dimusnahkan; memengaruhi BHI</td></tr>
         <tr><td>B3 Diserahkan Khusus</td><td>${fmtKg(s.b3_serah_g)}</td><td>Jalur pengolah berizin</td></tr>
@@ -1800,7 +1811,9 @@ function renderUI() {
     if (v > 0) vitHabisLalu = false;
   }
   el('tPoin').textContent = s.poin.toLocaleString('id-ID');
-  el('tGudang').textContent = `${Math.round(meta.gudang_terpakai_g / 1000)}/${Math.round(meta.gudang_kap_g / 1000)} kg`;
+  const gKg = meta.gudang_terpakai_g / 1000;
+  const gStr = gKg > 0 && gKg < 10 ? gKg.toLocaleString('id-ID', { maximumFractionDigits: 1 }) : String(Math.round(gKg));
+  el('tGudang').textContent = `${gStr}/${Math.round(meta.gudang_kap_g / 1000)} kg`;
   el('tBhi').textContent = meta.bhi + '%';
   // Celebration queue banner (priority God > tier > badge > coin > mission)
   const cel = (s.celebrations || [])[0];
@@ -1914,6 +1927,8 @@ document.addEventListener('click', e => {
     return;
   }
   if (btn.dataset.angkutkg) { const [k, v] = btn.dataset.angkutkg.split(':'); angkutKg[k] = Number(v); renderSheet(); return; }
+  if (btn.dataset.a === 'pasang_benda') { mulaiTaruh({ jenis: btn.dataset.jenis }); return; }
+  if (btn.dataset.taruh) { mulaiTaruh({ uid: btn.dataset.taruh }); return; }
   if (btn.dataset.a) { if (!perluKonfirmasi(btn)) kirimDariTombol(btn); return; }
   if (btn.dataset.node) { send({ aksi: 'angkut_node', node: btn.dataset.node, gram: Number(btn.dataset.kg || 10) * 1000 }); return; }
   if (btn.dataset.dle) {
@@ -1960,7 +1975,7 @@ function perluKonfirmasi(btn) {
   }
   else if (a === 'sewa_mesin') { judul = `Sewa ${btn.dataset.nama || 'alat'} 24 jam?`; isi = 'Biaya sewa dipotong dari saldo sekarang. Alat sewaan kembali ke mitra setelah 24 jam.'; }
   else if (a === 'beli_petak' && meta.harga_petak) { judul = 'Bangun petak tanam baru?'; isi = `Biaya <b>${gc(meta.harga_petak)}</b> · saldo setelahnya <b>${gc(s.koin - meta.harga_petak)}</b>.<br>Petak muncul di tempat bergaris putus-putus dan bisa diseret ke mana saja di lahanmu.`; }
-  else if (a === 'tambah_gudang' && meta.harga_gudang) { judul = 'Perluas gudang +250 kg?'; isi = `Biaya <b>${gc(meta.harga_gudang)}</b> · saldo setelahnya <b>${gc(s.koin - meta.harga_gudang)}</b>.`; }
+  else if (a === 'tambah_gudang' && meta.harga_gudang) { judul = 'Perluas gudang +100 kg?'; isi = `Biaya <b>${gc(meta.harga_gudang)}</b> · saldo setelahnya <b>${gc(s.koin - meta.harga_gudang)}</b>.`; }
   else if (a === 'jual_mesin_bekas') { judul = 'Jual alat bekas?'; isi = 'Alat dijual ke pengepul dengan harga bekas (maks 57% harga beli). Tindakan ini tidak bisa dibatalkan.'; }
   else if (a === 'sandbox_topup') { judul = 'Tambah GC sandbox?'; isi = 'Hanya uji lokal tanpa uang nyata, tetapi akunmu tidak lagi dihitung Self-Made.'; }
   if (!judul) return false;
@@ -2113,6 +2128,60 @@ const bendaList = () => ((state && state.benda) || []).map(b => {
   return { b, r, x: d ? seretBenda.x : b.pos[0], y: d ? seretBenda.y : b.pos[1], drag: d };
 });
 let seretBenda = null;   // { uid, x, y, ok }
+// Mode tempatkan (ramah ponsel): item gudang / benda di lahan dipilih dulu (ada tanda ✓ Terpilih), lalu ketuk lokasi tujuan
+let taruh = null;   // { jenis, uid, r, label, x?, y?, ok? }
+function rBenda(jenis) { return jenis === 'pot' ? ((meta && meta.pot) || {}).r || 14 : (((meta && meta.kreasi) || {})[jenis] || {}).r || 20; }
+function labelBenda(jenis) { const K = (meta && meta.kreasi) || {}; return jenis === 'pot' ? '🪴 Pot' : K[jenis] ? `${K[jenis].ik} ${K[jenis].nama}` : '📦 Benda'; }
+function mulaiTaruh(o) {
+  let jenis = o.jenis;
+  if (o.uid) { const b = ((state && state.benda) || []).find(x => x.uid === o.uid); if (!b) return; jenis = b.jenis; }
+  if (scene === 'pasar') keluarPasar(); else if (scene === 'alun') keluarAlun();
+  taruh = { jenis, uid: o.uid || null, r: rBenda(jenis), label: labelBenda(jenis) };
+  sheetMode = null; window.TN_KIOS = null; alatPilih = null;
+  renderUI(); barTaruh();
+}
+function selesaiTaruh() { taruh = null; barTaruh(); cv.style.cursor = ''; }
+function barTaruh() {
+  let bar = el('taruhBar');
+  if (!taruh) { if (bar) bar.hidden = true; return; }
+  if (!bar) {
+    bar = document.createElement('div'); bar.id = 'taruhBar'; bar.setAttribute('role', 'status');
+    bar.innerHTML = '<span id="taruhTeks"></span><button type="button" id="taruhBatal">✕ Batal</button>';
+    document.body.appendChild(bar);
+    bar.querySelector('#taruhBatal').addEventListener('click', ev => { ev.stopPropagation(); selesaiTaruh(); el('status').textContent = 'Penempatan dibatalkan.'; });
+  }
+  el('taruhTeks').innerHTML = `<b>✓ ${esc(taruh.label)} terpilih</b><small>${taruh.uid ? 'Ketuk lokasi baru di lahan' : 'Ketuk lokasi di lahan untuk menaruhnya'}</small>`;
+  bar.hidden = false;
+}
+function taruhDi(wx, wy) {
+  const x = Math.round(wx), y = Math.round(wy), t0 = taruh;
+  const ok = bendaSah(t0.uid, t0.r, x, y);
+  Object.assign(t0, { x, y, ok });
+  if (!ok) { el('status').textContent = '❌ Tidak bisa di situ (bangunan, kebun, pohon, jalan, alat, atau benda lain). Ketuk area rumput yang kosong.'; return; }
+  selesaiTaruh();
+  if (t0.uid) { const b = (state.benda || []).find(q => q.uid === t0.uid); if (b) b.pos = [x, y]; send({ aksi: 'pindah_benda', uid: t0.uid, x, y }); }
+  else send({ aksi: 'pasang_benda', jenis: t0.jenis, x, y });
+  spawnBurst(x, y - 8, '#7bd88f');
+}
+function drawTaruh() {
+  if (!taruh || scene !== 'lahan') return;
+  const k = 0.5 + 0.5 * Math.sin((REDUCED ? 0 : T) / 8);
+  if (taruh.uid) {   // benda yang sedang dipilih: cincin berdenyut + label
+    const o = bendaList().find(q => q.b.uid === taruh.uid);
+    if (o) {
+      g.save(); g.strokeStyle = `rgba(255,224,102,${0.6 + 0.4 * k})`; g.lineWidth = 3; g.setLineDash([8, 6]);
+      g.beginPath(); g.ellipse(o.x, o.y, o.r * 1.9 + k * 4, o.r * 0.95 + k * 2, 0, 0, Math.PI * 2); g.stroke(); g.setLineDash([]);
+      g.restore(); drawTag('✓ Terpilih', o.x, o.y - o.r * 2.8 - 10, true);
+    }
+  }
+  if (taruh.x != null) {
+    const { x, y, r, ok } = taruh;
+    g.save(); g.fillStyle = ok ? 'rgba(123,216,143,.45)' : 'rgba(229,57,53,.45)'; g.strokeStyle = ok ? '#7bd88f' : '#e53935'; g.lineWidth = 2;
+    g.beginPath(); g.ellipse(x, y, r * 1.5, r * 0.75, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.font = '22px system-ui'; g.textAlign = 'center'; g.fillText(ok ? '📍' : '⛔', x, y - r - 6); g.restore();
+  }
+}
+addEventListener('keydown', e => { if (e.key === 'Escape' && taruh) selesaiTaruh(); });
 const bendaDi = (wx, wy) => bendaList().reverse().find(o => Math.abs(wx - o.x) < o.r + 14 && wy > o.y - o.r * 2.6 - 14 && wy < o.y + o.r * 0.6);
 function bendaSah(uid, r, x, y) {
   const TL = meta && meta.tata_lahan; if (!TL) return true;
@@ -2534,7 +2603,7 @@ let drag = null, dragMoved = false, camFree = false;
 function keDunia(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left - VW.tx) / VW.sc, (e.clientY - r.top - VW.y0) / VW.sc]; }
 cv.addEventListener('pointerdown', e => {
   const [wx, wy] = keDunia(e);
-  const bisa = state && state.diterima && !cine && scene === 'lahan';
+  const bisa = state && state.diterima && !cine && scene === 'lahan' && !taruh;
   const a = bisa ? alatDi(wx, wy) : null;
   const bd = bisa && !a ? bendaDi(wx, wy) : null;
   const pi = bisa && !a && !bd ? petakDi(wx, wy) : -1, pp = pi >= 0 ? posPetak(pi) : bd ? [bd.x, bd.y] : null;
@@ -2545,6 +2614,7 @@ cv.addEventListener('pointerdown', e => {
 addEventListener('pointermove', e => {
   if (!drag) {   // hover feedback on desktop
     if (e.target !== cv || !state) return;
+    if (taruh && scene === 'lahan') { const [wx, wy] = keDunia(e); taruh.x = Math.round(wx); taruh.y = Math.round(wy); taruh.ok = bendaSah(taruh.uid, taruh.r, taruh.x, taruh.y); cv.style.cursor = 'crosshair'; return; }
     if (scene === 'pasar') { const [wx, wy] = keDunia(e), k = kiosDi(wx, wy); kiosHover = k ? k.id : infoPasarDi(wx, wy) ? 'info' : null; cv.style.cursor = kiosHover ? 'pointer' : ''; return; }
     if (scene === 'alun') { const [wx, wy] = keDunia(e), id = orangDi(wx, wy); alunHover = id || (boothDi(wx, wy) ? 'booth' : papanAlunDi(wx, wy) ? 'papan' : balihoDi(wx, wy) ? 'baliho' : null); cv.style.cursor = alunHover ? 'pointer' : ''; return; }
     const [wx, wy] = keDunia(e), a = alatDi(wx, wy), t = a ? null : targetDi(wx, wy);
@@ -2686,6 +2756,7 @@ function tutupSheetLuar() {
 }
 cv.addEventListener('click', e => {
   if (dragMoved) { dragMoved = false; return; }
+  if (taruh && scene === 'lahan' && state && !cine) { const [wx, wy] = keDunia(e); taruhDi(wx, wy); return; }
   if (tutupSheetLuar()) return;
   if (!state || !state.diterima || cine) return;
   if (scene === 'pasar') { const [wx, wy] = keDunia(e); camFree = false; klikPasar(wx, wy); return; }
@@ -2728,7 +2799,7 @@ cv.addEventListener('click', e => {
     if (Math.hypot(wx - a.x, wy - (a.y - 30)) <= 60) { walkTo(a.x, a.y - 14); sheetMode = 'dle:' + ev.id; renderUI(); return; }
   }
   const bd = bendaDi(wx, wy);
-  if (bd) { sheetMode = 'benda:' + bd.b.uid; el('status').textContent = '🖐️ Tekan & seret untuk memindahkan.'; renderUI(); return; }
+  if (bd) { sheetMode = 'benda:' + bd.b.uid; el('status').textContent = '✋ Ketuk “Pindahkan”, lalu ketuk lokasi baru (di komputer bisa juga diseret).'; renderUI(); return; }
   const pi = petakDi(wx, wy), pb = meta && meta.petak_berikut_pos;
   const kePetak = pi >= 0 ? posPetak(pi) : (pb && wx > pb[0] - 75 && wx < pb[0] + 75 && wy > pb[1] - 90 && wy < pb[1]) ? pb : null;
   if (kePetak) {
@@ -3018,8 +3089,19 @@ function drawWorld() {
   updatePikiran(s, kandidatPikir);
 
   // 3b. day-night lighting (real WIB time; solar panels only produce during daylight)
-  drawLangit(jamWib(), s);
+  const hWib = jamWib();
+  drawLangit(hWib, s, WORLD_W, WORLD_VIEW_H, LAMPU, av, alat);
+  if (window.TN_MESIN && TN_MESIN.aliranEnergi && !cine) {
+    const en = s.energy || {};
+    TN_MESIN.aliranEnergi(g, alat, { x: 905, y: 265 }, REDUCED ? 0 : T, {
+      malam: gelapPada(hWib) >= 0.55,
+      biogas: (en.biogas_m3_x100 || 0) > 0 || (en.waste_origin_used_wh || 0) > 0,
+      bateraiWh: en.battery_wh || 0,
+      reduced: REDUCED,
+    });
+  }
   alat.forEach(a => drawAlatTag(a));
+  drawTaruh();
   drawPikiran(kandidatPikir);
 
   // 4. area labels (hidden during the arrival sequence)
@@ -3144,25 +3226,43 @@ const LAMPU = [   // [x, y, radius, ground-pool y or 0]
   [612, 322, 70, 0],                                  // shed lamp (sorting area)
   [812, 222, 40, 0], [858, 214, 40, 0], [905, 300, 34, 0],   // office windows
 ];
-function drawLangit(h, s, BW = WORLD_W, BH = WORLD_VIEW_H, lampu = LAMPU, pemain = av) {
+function drawLangit(h, s, BW = WORLD_W, BH = WORLD_VIEW_H, lampu = LAMPU, pemain = av, alat = null) {
   const d = gelapPada(h);
   const hangat = clamp01(1 - Math.abs(h - 6.2) / 1.1) + clamp01(1 - Math.abs(h - 17.8) / 1.3);
   if (d <= 0.001 && hangat <= 0.001) return;
+  // Hitung kontribusi alat energi terpasang di lahan untuk menerangi malam hari
+  let dayaMalam = 0;
+  const lampuAlat = [];
+  if (alat && alat.length) {
+    const en = (s && s.energy) || {};
+    const batWh = en.battery_wh || 0;
+    const bioOn = (en.biogas_m3_x100 || 0) > 0 || (en.waste_origin_used_wh || 0) > 0;
+    alat.forEach(a => {
+      const b = a.J && a.J.key;
+      if (b === 'angin') { dayaMalam += 0.30; lampuAlat.push([a.x, a.y - 36, 135, 'rgba(135,235,255,']); }
+      else if (b === 'kincir') { dayaMalam += 0.30; lampuAlat.push([a.x, a.y - 24, 130, 'rgba(120,245,235,']); }
+      else if (b === 'genset' || b === 'tangki') { dayaMalam += bioOn ? 0.28 : 0.18; lampuAlat.push([a.x, a.y - 24, 125, 'rgba(255,195,110,']); }
+      else if (b === 'kabinet') { dayaMalam += batWh > 0 ? 0.30 : 0.14; lampuAlat.push([a.x, a.y - 24, 140, 'rgba(155,250,195,']); }
+      else if (b === 'surya' && batWh > 0) { dayaMalam += 0.20; lampuAlat.push([a.x, a.y - 10, 95, 'rgba(255,224,130,']); }
+    });
+    dayaMalam = Math.min(1, dayaMalam);
+  }
   g.save();
   if (hangat > 0) {   // golden-hour wash
     g.globalCompositeOperation = 'soft-light';
     g.fillStyle = `rgba(255,140,60,${0.45 * Math.min(1, hangat)})`; g.fillRect(0, 0, BW, BH);
   }
-  if (d > 0) {        // moonlit blue multiply
+  if (d > 0) {        // moonlit blue multiply (lighter when the yard has active energy devices)
     g.globalCompositeOperation = 'multiply';
-    const r = Math.round(255 - 185 * d), gg = Math.round(255 - 170 * d), b = Math.round(255 - 95 * d);
+    const dEff = d * (1 - 0.38 * dayaMalam);
+    const r = Math.round(255 - 185 * dEff), gg = Math.round(255 - 170 * dEff), b = Math.round(255 - 95 * dEff);
     g.fillStyle = `rgb(${r},${gg},${b})`; g.fillRect(0, 0, BW, BH);
     // warm lights switch on as it gets dark
     g.globalCompositeOperation = 'lighter';
     const a = clamp01((d - 0.25) / 0.5);
-    const glow = (x, y, rad, k) => {
+    const glow = (x, y, rad, k, col = 'rgba(255,214,140,') => {
       const gr = g.createRadialGradient(x, y, 0, x, y, rad);
-      gr.addColorStop(0, `rgba(255,214,140,${0.55 * k})`); gr.addColorStop(1, 'rgba(255,214,140,0)');
+      gr.addColorStop(0, `${col}${0.55 * k})`); gr.addColorStop(1, `${col}0)`);
       g.fillStyle = gr; g.beginPath(); g.arc(x, y, rad, 0, Math.PI * 2); g.fill();
     };
     if (a > 0) {
@@ -3182,6 +3282,26 @@ function drawLangit(h, s, BW = WORLD_W, BH = WORLD_VIEW_H, lampu = LAMPU, pemain
         if (gy) { g.save(); g.translate(x, gy); g.scale(1, 0.38); glow(0, 0, rad * 1.3, a * 0.8); g.restore(); }
         else glow(x, y, rad, a * 0.6);
       });
+      // Lampu sorot halaman & pendar alat energi saat malam bila pemain sudah punya pembangkit
+      if (dayaMalam > 0) {
+        const kLahan = a * (0.42 + 0.58 * dayaMalam);
+        [
+          [905, 295, 255, 0.62],   // teras kantor & rumah
+          [625, 395, 210, 0.50],   // area pilah & gudang
+          [855, 485, 230, 0.48],   // halaman tengah & gerbang
+          [1160, 415, 225, 0.46],  // kebun & sisi kanan
+        ].forEach(([lx, ly, lr, lk]) => {
+          g.save(); g.translate(lx, ly); g.scale(1, 0.68);
+          glow(0, 0, lr * (0.72 + 0.28 * dayaMalam), kLahan * lk, 'rgba(255,232,170,');
+          g.restore();
+        });
+        lampuAlat.forEach(([lx, ly, lr, col]) => {
+          glow(lx, ly, lr * 0.55, a * 0.65, col);
+          g.save(); g.translate(lx, ly + 22); g.scale(1, 0.48);
+          glow(0, 0, lr, a * 0.55, 'rgba(255,230,165,');
+          g.restore();
+        });
+      }
       if (s && s.diterima && !cine) { g.save(); g.translate(pemain.x, pemain.y - 4); g.scale(1, 0.5); glow(0, 0, 90, a * 0.5); g.restore(); }
     }
   }

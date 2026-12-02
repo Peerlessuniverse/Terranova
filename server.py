@@ -3,8 +3,9 @@
 Pustaka standar Python 3 + SQLite (WAL), transaksi atomik, UUID idempotency, Lazy Tick,
 Realistic_v1, 282 material + 307 mesin (288 canonical + 19 alias), 15 tanaman + Vitalitas,
 GT01–09 + PR01–10 + TR01–05 + GSG, WtE/DRES rumahan, sungai mengalir, pasar NPC,
-sandbox top-up, fixture leaderboard, admin config audit, dan feedback lokal.
+sandbox top-up, peringkat pemain, admin config audit, dan feedback lokal.
 """
+import gzip
 import hashlib
 import hmac
 import json
@@ -63,6 +64,22 @@ USERNAME_RE = re.compile(r"^[A-Za-z0-9_.]{3,24}$")
 EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]+\.[^@\s]{2,}$")
 GAGAL_LOGIN = {}
 GAGAL_LOCK = threading.Lock()
+RATE_DAFTAR = {}       # ip -> [timestamps of account registrations]
+RATE_FEEDBACK = {}     # akun_id -> [timestamps of feedback posts]
+RATE_LOCK = threading.Lock()
+DAFTAR_LIMIT_PER_JAM = int(os.environ.get("TN_DAFTAR_LIMIT", "10"))
+FEEDBACK_LIMIT_PER_JAM = int(os.environ.get("TN_FEEDBACK_LIMIT", "10"))
+
+
+def _cek_rate(bucket, kunci, maks, jendela_detik, pesan):
+    if maks <= 0:
+        return
+    kini = time.time()
+    with RATE_LOCK:
+        daftar = [t for t in bucket.get(kunci, []) if kini - t < jendela_detik]
+        perlu(len(daftar) < maks, pesan)
+        daftar.append(kini)
+        bucket[kunci] = daftar
 # Admin Config hanya untuk akun pemilik. Atur lewat env TN_ADMIN_USERS="nama1,nama2" (tanpa beda huruf besar/kecil).
 ADMIN_USERS = {u.strip().lower() for u in os.environ.get("TN_ADMIN_USERS", "Dewa_Penguji").split(",") if u.strip()}
 
@@ -543,63 +560,98 @@ def admin_moderasi(admin, jalan, data):
     return {"ok": True, "pesan": pesan}
 
 
-def build_leaderboard_fixture(board="sustainability", my_state=None):
-    """Local clearly-labeled fixture for all 14 GGL boards (no PII, no real global import)."""
-    BOARDS = {
-        "wealthiest": ("Wealthiest", "Net Worth (GC)"),
-        "industrial_titans": ("Industrial Titans", "Kapasitas Aktif"),
-        "waste_masters": ("Waste Masters", "Massa Terpulihkan (kg)"),
-        "circular_masters": ("Circular Masters", "Rasio Pemulihan (%)"),
-        "energy_masters": ("Energy Masters", "Listrik Waste-Origin (kWh)"),
-        "renewable_masters": ("Renewable Masters", "Energi Terbarukan (kWh)"),
-        "independence": ("Independence", "Kemandirian Energi (%)"),
-        "food_guardians": ("Food Guardians", "Panen Pangan (varietas)"),
-        "river_guardians": ("River Guardians", "Lot Sungai Aman"),
-        "sustainability": ("Sustainability", "Skor Keberlanjutan"),
-        "badge_collectors": ("Badge Collectors", "Lencana Unik"),
-        "path_of_enough": ("Path of Enough", "Provisional (Bukan Chosen)"),
-        "community_heroes": ("Community Heroes", "Kontribusi Komunitas"),
-        "hall_of_fame": ("Hall of Fame", "Histori God"),
-    }
-    if board not in BOARDS:
-        board = "sustainability"
-    title, metric = BOARDS[board]
-    rows = [
-        {"public_id": "TN-FX-01", "nama": "Raka Nusantara", "kota": "Bandung", "tier": "Guardian", "self_made": True, "score": 84, "note": "Fixture"},
-        {"public_id": "TN-FX-02", "nama": "Sari Lestari", "kota": "Yogyakarta", "tier": "Ascendant", "self_made": True, "score": 91, "note": "Fixture"},
-        {"public_id": "TN-FX-03", "nama": "Bima Pesisir", "kota": "Surabaya", "tier": "Recycler", "self_made": True, "score": 68, "note": "Fixture"},
-    ]
-    if my_state:
-        st = my_state["stat"]
-        en = my_state["energy"]
-        val_map = {
-            "wealthiest": my_state["koin"],
-            "waste_masters": round(st["pulih_unik_g"] / 1000, 1),
-            "energy_masters": round(en["waste_origin_used_wh"] / 1000, 2),
-            "renewable_masters": round(en["renewable_used_wh"] / 1000, 2),
-            "food_guardians": len(st["varietas_panen"]),
-            "river_guardians": st["sungai"] + st["sungai_apung"],
-            "badge_collectors": len(my_state.get("gt_claimed", [])) + len(my_state.get("pr_claimed", [])),
-            "sustainability": min(100, 30 + st["neraca_valid"] * 4 + len(st["hari_bersih"]) * 5),
-        }
-        rows.append({
-            "public_id": "LOCAL-YOU",
-            "nama": my_state["nama"] + " (Anda · Lokal)",
-            "kota": my_state["kota"],
-            "tier": my_state["tier"],
-            "self_made": my_state["wallet"].get("self_made_provisional", True),
-            "score": val_map.get(board, st["pungut"]),
-            "note": "Akun Lokal",
-        })
-    rows.sort(key=lambda r: (-r["score"], r["public_id"]))
+LB_BOARDS = {
+    "poin_hijau": ("Poin Hijau", "Poin Hijau"),
+    "pemungut": ("Pemungut Sampah", "Sampah Dipungut (kali)"),
+    "sustainability": ("Sustainability", "Skor Keberlanjutan"),
+    "waste_masters": ("Waste Masters", "Massa Terpulihkan (kg)"),
+    "circular_masters": ("Circular Masters", "Rasio Pemulihan (%)"),
+    "wealthiest": ("Wealthiest", "Saldo (GC)"),
+    "industrial_titans": ("Industrial Titans", "Alat Terpasang"),
+    "energy_masters": ("Energy Masters", "Listrik dari Sampah (kWh)"),
+    "renewable_masters": ("Renewable Masters", "Energi Terbarukan (kWh)"),
+    "food_guardians": ("Food Guardians", "Varietas Dipanen"),
+    "river_guardians": ("River Guardians", "Sampah Sungai Diangkat"),
+    "badge_collectors": ("Badge Collectors", "Lencana & Misi"),
+}
+LB_CACHE = {"t": 0.0, "rows": []}
+LB_LOCK = threading.Lock()
+LB_TTL = 60
+# Akun uji tidak ikut peringkat publik. Atur lewat env TN_LB_SEMBUNYI="nama1,nama2".
+LB_SEMBUNYI = {u.strip().lower() for u in os.environ.get("TN_LB_SEMBUNYI", "Dewa_Penguji").split(",") if u.strip()}
+
+
+def _nilai_lb(s):
+    st = s.get("stat", {}); en = s.get("energy", {}); w = s.get("wallet", {})
+    masuk = s.get("total_masuk_g", 0)
     return {
-        "mode": "LOCAL_FIXTURE_ONLY",
-        "label": "FIXTURE LOKAL — bukan ranking publik beta",
-        "board": board,
-        "title": title,
-        "metric": metric,
-        "boards": [{"id": k, "title": v[0], "metric": v[1]} for k, v in BOARDS.items()],
+        "poin_hijau": int(s.get("poin", 0)),
+        "pemungut": int(st.get("pungut", 0)),
+        "sustainability": min(100, 30 + st.get("neraca_valid", 0) * 4 + len(st.get("hari_bersih", [])) * 5),
+        "waste_masters": round(st.get("pulih_unik_g", 0) / 1000, 1),
+        "circular_masters": round(min(100.0, st.get("pulih_unik_g", 0) * 100 / masuk), 1) if masuk >= 1000 else 0,
+        "wealthiest": int(s.get("koin", 0)),
+        "industrial_titans": len(s.get("machines_owned", [])),
+        "energy_masters": round(en.get("waste_origin_used_wh", 0) / 1000, 2),
+        "renewable_masters": round(en.get("renewable_used_wh", 0) / 1000, 2),
+        "food_guardians": len(st.get("varietas_panen", [])),
+        "river_guardians": st.get("sungai", 0) + st.get("sungai_apung", 0),
+        "badge_collectors": len(s.get("gt_claimed", [])) + len(s.get("pr_claimed", [])),
+    }
+
+
+def _data_lb():
+    """Ringkasan publik semua pemain (nama karakter, kota, tier, skor) — tanpa email/username; di-cache 60 detik."""
+    kini = time.time()
+    with LB_LOCK:
+        if kini - LB_CACHE["t"] < LB_TTL:
+            return LB_CACHE["rows"]
+        rows = []
+        with sqlite3.connect(DB_PATH, timeout=10) as db:
+            q = ("SELECT a.id, a.username, p.data FROM pemain_akun p JOIN akun a ON a.id = p.akun_id "
+                 "WHERE a.id NOT IN (SELECT akun_id FROM blokir)")
+            for aid, uname, data in db.execute(q):
+                if (uname or "").lower() in LB_SEMBUNYI:
+                    continue
+                try:
+                    s = json.loads(data)
+                except (TypeError, ValueError):
+                    continue
+                if not s.get("diterima"):
+                    continue
+                rows.append({"id": aid, "nama": str(s.get("nama") or "Penjaga Bumi")[:32], "kota": str(s.get("kota") or "")[:32],
+                             "tier": s.get("tier", ""), "self_made": s.get("wallet", {}).get("self_made_provisional", True),
+                             "nilai": _nilai_lb(s)})
+        LB_CACHE.update(t=kini, rows=rows)
+        return rows
+
+
+def build_leaderboard(board="poin_hijau", akun_id=None, my_state=None):
+    if board not in LB_BOARDS:
+        board = "poin_hijau"
+    title, metric = LB_BOARDS[board]
+    data = [dict(r) for r in _data_lb()]
+    if akun_id is not None and my_state is not None:   # skor sendiri selalu segar
+        data = [r for r in data if r["id"] != akun_id]
+        data.append({"id": akun_id, "nama": str(my_state.get("nama") or "Penjaga Bumi")[:32], "kota": str(my_state.get("kota") or "")[:32],
+                     "tier": my_state.get("tier", ""), "self_made": my_state.get("wallet", {}).get("self_made_provisional", True),
+                     "nilai": _nilai_lb(my_state)})
+    data.sort(key=lambda r: (-r["nilai"][board], r["nama"].lower(), r["id"]))
+    rows, saya = [], None
+    for i, r in enumerate(data, 1):
+        baris = {"rank": i, "nama": r["nama"], "kota": r["kota"], "tier": r["tier"], "self_made": r["self_made"],
+                 "score": r["nilai"][board], "anda": r["id"] == akun_id}
+        if baris["anda"]:
+            saya = baris
+        if i <= 50:
+            rows.append(baris)
+    return {
+        "mode": "LIVE",
+        "label": "Peringkat pemain beta · diperbarui tiap menit",
+        "board": board, "title": title, "metric": metric, "total": len(data),
+        "boards": [{"id": k, "title": v[0], "metric": v[1]} for k, v in LB_BOARDS.items()],
         "rows": rows,
+        "saya": saya if saya and saya["rank"] > 50 else None,
     }
 
 
@@ -619,32 +671,66 @@ class Layanan(BaseHTTPRequestHandler):
         self.send_header("Content-Type", mime)
         self.send_header("Cache-Control", cache)
         self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "SAMEORIGIN")
+        self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
+        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        self.send_header("Content-Length", str(len(isi)))
         for k, v in (header or {}).items():
             self.send_header(k, v)
         self.end_headers()
         self.wfile.write(isi)
 
-    def kirim_media(self, isi, mime, cache="no-cache"):
-        """Audio dengan dukungan satu rentang byte (Range) agar browser bisa seek/stream Opus & AAC."""
-        total = len(isi)
+    def kirim_media_file(self, path, mime, cache="no-cache"):
+        """Stream audio/video langsung dari disk (tanpa memuat seluruh file ke RAM — aman di VM 256 MB)
+        dengan dukungan Range (206 Partial Content) untuk seek/stream AAC, Opus & MP4."""
+        total = path.stat().st_size
         rng = self.headers.get("Range", "")
         m = re.match(r"bytes=(\d*)-(\d*)$", rng.strip()) if rng else None
         if not m or (not m.group(1) and not m.group(2)):
-            self.kirim(isi, mime, cache=cache, header={"Accept-Ranges": "bytes"})
-            return
-        if m.group(1):
-            awal = int(m.group(1)); akhir = int(m.group(2)) if m.group(2) else total - 1
+            awal, akhir, kode = 0, total - 1, 200
         else:
-            awal = max(0, total - int(m.group(2))); akhir = total - 1
-        akhir = min(akhir, total - 1)
-        if awal > akhir or awal >= total:
-            self.kirim(b"", mime, kode=416, cache=cache, header={"Content-Range": f"bytes */{total}"})
-            return
-        self.kirim(isi[awal:akhir + 1], mime, kode=206, cache=cache,
-                   header={"Accept-Ranges": "bytes", "Content-Range": f"bytes {awal}-{akhir}/{total}"})
+            if m.group(1):
+                awal = int(m.group(1))
+                akhir = int(m.group(2)) if m.group(2) else total - 1
+            else:
+                awal = max(0, total - int(m.group(2)))
+                akhir = total - 1
+            akhir = min(akhir, total - 1)
+            if awal > akhir or awal >= total:
+                self.kirim(b"", mime, kode=416, cache=cache, header={"Content-Range": f"bytes */{total}"})
+                return
+            kode = 206
+        panjang = akhir - awal + 1
+        self.send_response(kode)
+        self.send_header("Content-Type", mime)
+        self.send_header("Cache-Control", cache)
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(panjang))
+        if kode == 206:
+            self.send_header("Content-Range", f"bytes {awal}-{akhir}/{total}")
+        self.end_headers()
+        with open(path, "rb") as fp:
+            fp.seek(awal)
+            sisa = panjang
+            while sisa > 0:
+                potongan = fp.read(min(65536, sisa))
+                if not potongan:
+                    break
+                try:
+                    self.wfile.write(potongan)
+                except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                    break
+                sisa -= len(potongan)
 
     def kirim_json(self, obj, kode=200, header=None):
-        self.kirim(json.dumps(obj, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8", kode, header=header)
+        raw = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        hdr = dict(header or {})
+        if len(raw) >= 1024 and "gzip" in self.headers.get("Accept-Encoding", "").lower():
+            raw = gzip.compress(raw, compresslevel=5)
+            hdr["Content-Encoding"] = "gzip"
+            hdr["Vary"] = "Accept-Encoding"
+        self.kirim(raw, "application/json; charset=utf-8", kode, header=hdr)
 
     def token(self):
         c = SimpleCookie()
@@ -662,7 +748,9 @@ class Layanan(BaseHTTPRequestHandler):
         return {"Set-Cookie": f"{COOKIE}={token}; Max-Age={umur}; Path=/; HttpOnly; SameSite=Lax{aman}"}
 
     def ip(self):
-        return self.client_address[0]
+        # Di Fly.io, Fly-Client-IP berisi IP asli klien (proxy menimpanya di edge); lokal fallback ke client_address
+        fly_ip = self.headers.get("Fly-Client-IP", "").strip()
+        return fly_ip or self.client_address[0]
 
     def do_GET(self):
         parsed = urllib.parse.urlsplit(self.path)
@@ -715,8 +803,8 @@ class Layanan(BaseHTTPRequestHandler):
             st = baca_state(akun["id"]) if akun else None
             if st and not st.get("diterima"):
                 st = None
-            board = qs.get("board", ["sustainability"])[0]
-            self.kirim_json(build_leaderboard_fixture(board, st))
+            board = qs.get("board", ["poin_hijau"])[0]
+            self.kirim_json(build_leaderboard(board, akun["id"] if st else None, st))
         elif jalan == "/admin/config":
             akun = self.akun()
             if not akun:
@@ -813,8 +901,8 @@ class Layanan(BaseHTTPRequestHandler):
                 ".m4a": "audio/mp4",
             }.get(f.suffix.lower())
             if tipe and f.is_file() and (ROOT / "web" / "assets") in f.parents:
-                if tipe == "audio/mp4":   # songs: Range support so the browser streams/seeks instead of downloading all
-                    self.kirim_media(f.read_bytes(), tipe, cache="public, max-age=86400")
+                if tipe == "audio/mp4":   # songs: Range streaming from disk (low RAM on 256 MB Fly VM)
+                    self.kirim_media_file(f, tipe, cache="public, max-age=86400")
                 else:
                     self.kirim(f.read_bytes(), tipe, cache="public, max-age=3600")
             else:
@@ -829,10 +917,10 @@ class Layanan(BaseHTTPRequestHandler):
             f = (base / rel).resolve()
             tipe = INTRO_MIME.get(f.suffix.lower())
             if tipe and f.is_file() and base in f.parents:
-                if tipe.startswith("video/"):   # OpenArt motion clips (immutable, Range for iOS Safari)
-                    self.kirim_media(f.read_bytes(), tipe, cache="public, max-age=604800")
+                if tipe.startswith("video/"):   # OpenArt motion clips (stream from disk, Range for iOS Safari)
+                    self.kirim_media_file(f, tipe, cache="public, max-age=604800")
                 elif tipe.startswith("audio/"):
-                    self.kirim_media(f.read_bytes(), tipe)
+                    self.kirim_media_file(f, tipe)
                 else:
                     self.kirim(f.read_bytes(), tipe, cache="no-cache")
             else:
@@ -854,6 +942,7 @@ class Layanan(BaseHTTPRequestHandler):
             perlu(isinstance(data, dict), "Permintaan tidak valid.")
 
             if self.path == "/daftar":
+                _cek_rate(RATE_DAFTAR, self.ip(), DAFTAR_LIMIT_PER_JAM, 3600, "Terlalu banyak pendaftaran dari alamat ini. Coba lagi nanti.")
                 akun, token = daftar_akun(data)
                 return self.kirim_json({"ok": True, "username": akun["username"], "diterima": False}, header=self.cookie(token))
             if self.path == "/masuk":
@@ -969,6 +1058,7 @@ class Layanan(BaseHTTPRequestHandler):
                 return self.kirim_json({"ok": True, "pesan": f"Masukan #{fid} dihapus."})
 
             if self.path == "/feedback":
+                _cek_rate(RATE_FEEDBACK, akun["id"], FEEDBACK_LIMIT_PER_JAM, 3600, "Terlalu banyak masukan dalam 1 jam. Coba lagi nanti.")
                 cat = str(data.get("category", "saran"))[:32]
                 rating = max(1, min(5, int(data.get("rating", 5) or 5)))
                 msg = str(data.get("message", "")).strip()[:1000]
