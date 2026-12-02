@@ -1,5 +1,13 @@
 {
- "tema": [],
+ "tema": [
+  {
+   "id": "terra_granuma",
+   "judul": "Terra Granuma",
+   "artis": "Ukolabs",
+   "src": "/assets/musik/tema_terra_granuma.m4a",
+   "durasi": 164
+  }
+ ],
  "latar": [
   {
    "id": "morning_on_the_hill",

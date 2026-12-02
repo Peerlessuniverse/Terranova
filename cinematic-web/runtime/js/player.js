@@ -8,6 +8,87 @@ const DURATION = 120;
 const $ = (id) => document.getElementById(id);
 const app = $('app'), canvas = $('film'), ctx = canvas.getContext('2d', { alpha: false });
 const buf = document.createElement('canvas'), bctx = buf.getContext('2d', { alpha: false });
+
+// ---------------------------------------------------------------- motion clips (OpenArt / Kling 3.0, Dec 2026)
+// Each still panel may have a silent MP4 of the same shot. The still stays the loading/fallback frame; once the clip
+// can play, every plain drawImage of that still draws the current video frame instead, kept in sync with the film clock.
+const CLIPS = ['A01', 'A03', 'B01', 'B02', 'B03', 'C01', 'C02', 'C03', 'D01', 'D02', 'D03', 'E04_portrait', 'F01',
+  'F03_determined', 'G01', 'G02_yard', 'G03_gaia_welcome'];
+const VIDEO_VER = 2;               // bump when a clip file is replaced (clips are cached for 7 days)
+const videos = new Map();          // still url -> HTMLVideoElement
+const NO_VIDEO = new URLSearchParams(location.search).has('stills');
+if (!NO_VIDEO) for (const k of CLIPS) {
+  const v = document.createElement('video');
+  v.muted = true; v.defaultMuted = true; v.playsInline = true; v.preload = 'none';
+  v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
+  v.dataset.src = `video/${k.split('_')[0]}.mp4?v=${VIDEO_VER}`;
+  videos.set(`img/${k}.webp`, v);
+}
+let curScene = null;               // scene being rendered (for clip timing)
+const used = new Map();            // video -> { want, rate } for the frame being drawn
+for (const c of [ctx, bctx]) {
+  const orig = c.drawImage;
+  c.drawImage = function (src, ...rest) {
+    const v = src && src.vid;
+    if (v && v.ok === true && rest.length <= 4 && v.readyState >= 2 && !state.reduced && curScene) {
+      const rate = Math.min(1, (v.duration || curScene.s.total) / curScene.s.total);
+      used.set(v, { want: Math.min(curScene.local * rate, Math.max(0, (v.duration || 0) - 0.08)), rate });
+      return orig.call(this, v, ...rest);
+    }
+    return orig.call(this, src, ...rest);
+  };
+}
+function syncVideos() {
+  for (const v of videos.values()) {
+    const u = used.get(v);
+    if (!u) { if (!v.paused) v.pause(); continue; }
+    if (state.playing) {
+      if (v.playbackRate !== u.rate) v.playbackRate = u.rate;
+      if (Math.abs(v.currentTime - u.want) > 0.3) v.currentTime = u.want;
+      if (v.paused) v.play().catch(() => {});
+    } else {
+      if (!v.paused) v.pause();
+      if (Math.abs(v.currentTime - u.want) > 0.05) v.currentTime = u.want;
+    }
+  }
+  used.clear();
+}
+// Some engines decode the clip but hand the canvas a black frame (seen in WebKit on Windows). Probe one frame on a
+// tiny canvas; a clip only replaces its still once a real (non-black) frame came through.
+const probe = document.createElement('canvas'); probe.width = 32; probe.height = 18;
+const pctx = probe.getContext('2d', { willReadFrequently: true });
+function checkFrame(v) {
+  if (v.ok === true || v.readyState < 2) return;
+  try {
+    pctx.clearRect(0, 0, 32, 18);
+    pctx.drawImage(v, 0, 0, 32, 18);
+    const d = pctx.getImageData(0, 0, 32, 18).data;
+    let max = 0;
+    for (let i = 0; i < d.length; i += 4) max = Math.max(max, d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11);
+    v.ok = max > 30;
+  } catch { v.ok = false; }
+}
+function pauseVideos() { for (const v of videos.values()) if (!v.paused) v.pause(); }
+let videoStreaming = false;
+async function streamVideos() {    // one clip at a time, in timeline order, after the stills
+  if (videoStreaming || NO_VIDEO) return;
+  videoStreaming = true;
+  const order = [...new Set(SCENES.flatMap((s) => s.urls.map(([, u]) => u)))].filter((u) => videos.has(u));
+  for (const u of order) {
+    const v = videos.get(u);
+    await new Promise((done) => {
+      const t = setTimeout(done, 12000);
+      const ok = () => { clearTimeout(t); done(); };
+      v.addEventListener('canplaythrough', ok, { once: true });
+      v.addEventListener('loadeddata', () => checkFrame(v), { once: true });
+      v.addEventListener('timeupdate', function tu() { if (v.currentTime > 0.1) { checkFrame(v); v.removeEventListener('timeupdate', tu); } });
+      v.addEventListener('error', ok, { once: true });
+      v.preload = 'auto'; v.src = v.dataset.src; v.load();
+      // iOS Safari only buffers after play(): a muted inline play/pause kicks the download without showing anything
+      if (!state.playing || !used.has(v)) v.play().then(() => { if (!used.has(v)) v.pause(); }).catch(() => {});
+    });
+  }
+}
 // Opus (~700 KB) where supported, AAC fallback (Safari lama)
 const OPUS = new Audio().canPlayType('audio/ogg; codecs=opus') !== '';
 const audio = new Audio();
@@ -25,7 +106,7 @@ const reducedPref = window.matchMedia('(prefers-reduced-motion: reduce)');
 const state = {
   started: false, playing: false, ended: false, buffering: false,
   reduced: store.get('tn_motion') ? store.get('tn_motion') === 'reduced' : reducedPref.matches,
-  cc: store.get('tn_cc') || 'id',           // 'id' | 'en' | 'off'
+  cc: store.get('tn_cc2') || 'both',        // 'both' (Indonesian + English) | 'id' | 'en' | 'off'
   clockStart: 0, clockOffset: 0, audioOk: true,
   quality: 1, slow: 0, fast: 0, lastFrame: 0,
 };
@@ -37,7 +118,7 @@ SCENES.forEach((s) => { s.loaded = {}; s.urls = Object.entries(s.assets || {}); 
 function want(url) {
   if (images.has(url)) return Promise.resolve(images.get(url));
   if (!pending.has(url)) {
-    pending.set(url, loadImage(url).then((img) => { images.set(url, img); return img; })
+    pending.set(url, loadImage(url).then((img) => { if (videos.has(url)) img.vid = videos.get(url); images.set(url, img); return img; })
       .catch(() => new Promise((r) => setTimeout(r, 1500)).then(() => { pending.delete(url); return want(url); })));
   }
   return pending.get(url);
@@ -67,6 +148,7 @@ async function preload() {
     }
   };
   await Promise.all([worker(), worker(), worker()]);
+  streamVideos();   // start fetching the first motion clips while the viewer reads the start screen
 }
 let streaming = false;
 async function streamRest() {
@@ -121,6 +203,7 @@ async function play() {
   if (state.ended) return;
   state.playing = true;
   streamRest();
+  streamVideos();
   app.classList.remove('paused');
   state.clockStart = performance.now();
   if (state.audioOk) {
@@ -134,6 +217,7 @@ function pause() {
   state.playing = false;
   app.classList.add('paused');
   audio.pause();
+  pauseVideos();
 }
 
 // ---------------------------------------------------------------- rendering
@@ -163,7 +247,9 @@ function renderScene(c, s, t) {
   if (!sceneReady(s)) return false;
   let local = Math.min(s.total, Math.max(0, t - s.start));
   if (state.reduced) local = Math.min(s.total * 0.55, 2.4);   // static frame per shot
+  curScene = { s, local };
   s.render(c, local, s.total, s.loaded);
+  curScene = null;
   return true;
 }
 function draw(t) {
@@ -183,6 +269,7 @@ function draw(t) {
   } else {
     ok = renderScene(ctx, s, t);
   }
+  syncVideos();
   setBuffering(!ok);
   updateCaptions(t);
   updateProgress(t);
@@ -233,19 +320,26 @@ function updateCaptions(t) {
   capKey = key;
   capEl.textContent = '';
   if (!c) return;
-  const span = document.createElement('span');
-  span.className = `cap${c.speaker === 'Gaia' ? ' gaia' : ''}`;
-  span.lang = state.cc;
-  span.textContent = c[state.cc];
-  capEl.appendChild(span);
-  requestAnimationFrame(() => span.classList.add('on'));
+  const langs = state.cc === 'both' ? ['id', 'en'] : [state.cc];
+  for (const lang of langs) {
+    if (!c[lang]) continue;
+    const line = document.createElement('div');
+    line.className = `cap-line${lang === 'en' && langs.length > 1 ? ' cap-sub' : ''}`;
+    const span = document.createElement('span');
+    span.className = `cap${c.speaker === 'Gaia' ? ' gaia' : ''}`;
+    span.lang = lang;
+    span.textContent = c[lang];
+    line.appendChild(span);
+    capEl.appendChild(line);
+    requestAnimationFrame(() => span.classList.add('on'));
+  }
 }
 function setCC(mode) {
-  state.cc = mode; store.set('tn_cc', mode); capKey = '#';
-  const label = { id: 'ID', en: 'EN', off: 'CC' }[mode];
+  state.cc = mode; store.set('tn_cc2', mode); capKey = '#';
+  const label = { both: 'ID+EN', id: 'ID', en: 'EN', off: 'CC' }[mode];
   const btn = $('btn-cc');
   btn.textContent = label;
-  btn.setAttribute('aria-label', `Subtitle: ${{ id: 'Indonesia', en: 'English', off: 'mati' }[mode]}`);
+  btn.setAttribute('aria-label', `Subtitle: ${{ both: 'Indonesia + English', id: 'Indonesia', en: 'English', off: 'mati' }[mode]}`);
   btn.style.opacity = mode === 'off' ? 0.55 : 1;
   updateCaptions(now());
 }
@@ -335,7 +429,7 @@ $('btn-mute').addEventListener('click', () => {
   app.classList.toggle('muted', audio.muted);
   $('btn-mute').setAttribute('aria-label', audio.muted ? 'Nyalakan suara' : 'Bisukan');
 });
-$('btn-cc').addEventListener('click', () => setCC({ id: 'en', en: 'off', off: 'id' }[state.cc]));
+$('btn-cc').addEventListener('click', () => setCC({ both: 'id', id: 'en', en: 'off', off: 'both' }[state.cc] || 'both'));
 function setMotion(reduced) {
   state.reduced = reduced; store.set('tn_motion', reduced ? 'reduced' : 'full');
   $('btn-motion').textContent = reduced ? 'Statis' : 'Gerak';

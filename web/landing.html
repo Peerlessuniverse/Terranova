@@ -3,10 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0d2a1f">
-<title>TERRA GRANUMA · Peradaban Bumi Baru</title>
-<meta name="description" content="TERRA GRANUMA: Peradaban Bumi Baru. Chapter I — The Calling of Gaia. Bangun pabrik daur ulang, pulihkan kota, dan selamatkan Bumi.">
-<link rel="preload" href="/assets/landing/hero.webp?v=2" as="image" type="image/webp">
+<link rel="manifest" href="/assets/manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="/assets/img/app_192.png">
+<link rel="apple-touch-icon" href="/assets/img/app_192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Terra Granuma">
+<meta name="theme-color" content="#eef7f1">
+<title>Terra Granuma · Game Edukasi Pengelolaan Sampah</title>
+<meta name="description" content="Terra Granuma: game edukasi gratis tentang pengelolaan sampah karya Sampahku.com. Pungut, pilah, dan olah sampah menjadi kompos dan energi, lalu pulihkan kotamu. Gratis dan tanpa taruhan.">
+<link rel="preload" href="/assets/landing/shot_lahan.webp" as="image" type="image/webp">
 <style>
 :root{
   --bg:#0b241a;--bg2:#103426;--panel:#123a2b;--line:#2f5f45;--gold:#e8c56e;--gold2:#c99b3c;
@@ -220,6 +226,67 @@ footer b{color:#3f8160}
 .sw button[aria-checked="true"]{border-color:#2c4a3e;box-shadow:0 0 0 2px var(--gold2)}
 .setup .mulai{background:linear-gradient(#7ccb98,#4f9a6d);border-color:#f3dfa6}
 #temaBtn{background:#ffffffcc;color:var(--pastel-ink);border-color:#9fcdb2}
+
+/* ---------- Landing redesign 2 Dec 2026: calm, informative, no glossy gold; sign-up in a dialog ---------- */
+.hero2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(20px,4vw,56px);align-items:center;
+  max-width:1240px;margin:0 auto;padding:clamp(28px,5vw,64px) clamp(16px,5vw,48px) 24px}
+.eyebrow{display:inline-block;margin:0 0 14px;padding:6px 12px;border-radius:999px;background:#dff0e6;color:#2c5a45;font-size:13.5px}
+.eyebrow b{color:#2c5a45}
+.hero2 h1{margin:0 0 14px;font:700 clamp(32px,4.6vw,52px)/1.08 var(--serif);color:#1f3d31;letter-spacing:-.01em}
+.hero2 .sub{margin:0 0 22px;font-size:clamp(15px,1.4vw,17px);line-height:1.6;color:#466356;max-width:560px}
+.cta{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn-main{min-height:52px;padding:0 26px;border:0;border-radius:12px;background:#2f8a5a;color:#fff;font-weight:800;font-size:17px;cursor:pointer;box-shadow:0 6px 16px #2f8a5a40}
+.btn-main:hover{background:#287a4f}
+.btn-alt{display:inline-flex;align-items:center;min-height:52px;padding:0 20px;border-radius:12px;border:1.5px solid #9fcdb2;color:#2c4a3e;font-weight:700;text-decoration:none;background:#fff}
+.btn-alt:hover{border-color:#2f8a5a}
+.sudah{margin:14px 0 0;font-size:14px;color:#5a7a6c}
+.sudah button{border:0;background:none;padding:0;color:#2f7a52;font-weight:700;text-decoration:underline;cursor:pointer;font-size:14px}
+.h2-gambar{position:relative;margin:0;padding-bottom:22px}
+.layar{border-radius:14px;overflow:hidden;border:6px solid #fff;box-shadow:0 18px 40px #2c4a3e30;background:#fff}
+.layar img{display:block;width:100%;height:auto}
+.h2-gambar .hp{position:absolute;right:-6px;bottom:0;width:22%;max-width:150px;height:auto;border-radius:16px;border:5px solid #1f2b25;box-shadow:0 14px 30px #0004}
+.h2-gambar figcaption{margin-top:8px;font-size:12.5px;color:#6a8a7c}
+.percaya{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 10px;max-width:1240px;margin:8px auto 0;padding:0 16px}
+.percaya span{padding:8px 14px;border-radius:999px;background:#fff;border:1px solid #cfe5d8;color:#3d5a4d;font-size:14px}
+.percaya b{color:#24453a}
+.galeri{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:16px}
+.galeri figure{margin:0;border-radius:14px;overflow:hidden;background:#fff;border:1px solid #cfe5d8;box-shadow:0 8px 20px #6fae8614}
+.galeri img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover}
+.galeri figcaption{padding:12px 14px 14px;font-size:14px;color:#5a7a6c;line-height:1.5}
+.galeri figcaption b{display:block;color:#24453a;font-size:16px;margin-bottom:2px}
+.belajar{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:14px}
+.belajar div{padding:16px;border-radius:14px;background:#fff;border:1px solid #cfe5d8}
+.belajar b{color:#24453a;font-size:16px}
+.belajar p{margin:6px 0 0;font-size:14px;color:#5a7a6c}
+.cerita{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:28px;align-items:center}
+.cerita img{width:100%;height:auto;border-radius:14px;box-shadow:0 10px 26px #2c4a3e26}
+.faq{display:grid;gap:10px;margin-top:14px;max-width:820px}
+.faq details{background:#fff;border:1px solid #cfe5d8;border-radius:12px;padding:12px 16px}
+.faq summary{cursor:pointer;font-weight:700;color:#24453a;font-size:15.5px}
+.faq p{margin:8px 0 2px;color:#5a7a6c;font-size:14.5px}
+.faq a,footer a{color:#2f7a52}
+.info h2{color:#2f6b4f}
+footer p{margin:4px 0}
+#authBox{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:16px;background:#1f3d3199;backdrop-filter:blur(3px);overflow:auto}
+#authBox[hidden]{display:none}
+.auth-wrap{position:relative;margin:auto}
+.auth-x{position:absolute;top:-12px;right:-12px;z-index:6;width:38px;height:38px;border-radius:50%;border:2px solid #fff;background:#2c4a3e;color:#fff;font-size:16px;cursor:pointer;box-shadow:0 4px 12px #0004}
+#authBox .auth{background:#fff;border:1px solid #cfe5d8;box-shadow:0 20px 50px #1f3d3155}
+#authBox .tabs{background:#eef7f1}
+#authBox .tabs button[aria-selected="true"]{background:#2f8a5a}
+#authBox .go{background:#2f8a5a;border-color:#287a4f;box-shadow:none}
+#authBox .go:hover{background:#287a4f}
+.auth .kecil{margin:10px 0 0;text-align:center;font-size:12px;color:#5b6b60}
+.auth .kecil a{color:#2f7a52}
+@media (max-width:900px){
+  .hero2{grid-template-columns:1fr;padding-top:22px}
+  .h2-gambar .hp{width:26%}
+  .cerita{grid-template-columns:1fr}
+}
+@media (max-width:520px){
+  .btn-main,.btn-alt{width:100%;justify-content:center}
+  .percaya span{font-size:13px;padding:6px 11px}
+}
 </style>
 </head>
 <body>
@@ -227,28 +294,127 @@ footer b{color:#3f8160}
   <a class="brand" href="#beranda" aria-label="TERRA GRANUMA, beranda"><img src="/assets/img/ui_logo.png" alt=""><b>TERRA GRANUMA</b></a>
   <nav class="links" aria-label="Menu">
     <a href="#beranda" class="on">🏠 Beranda</a>
-    <a href="#tentang">🌿 Tentang</a>
-    <a href="#cerita">📖 Cerita</a>
-    <a href="#cara-bermain">🎮 Cara Bermain</a>
+    <a href="#permainan">🎮 Permainan</a>
+    <a href="#cara-bermain">🧭 Cara Bermain</a>
+    <a href="#faq">❓ Tanya Jawab</a>
     <a href="#istilah">📚 Istilah</a>
   </nav>
   <button class="btn-masuk" id="topMasuk" type="button">👤 Masuk</button>
 </header>
 
 <main>
-  <section class="hero" id="beranda">
-    <div class="art" role="img" aria-label="Dewi Gaia mengulurkan tangan; di kiri timbunan sampah dan cerobong asap, di kanan kota hijau dengan pabrik daur ulang, sungai jernih dan panel surya"></div>
-    <h1 class="sr-only">TERRA GRANUMA — Peradaban Bumi Baru. Chapter I — The Calling of Gaia. One Earth. One Destiny. A New Civilization.</h1>
+  <!-- Landing redesign (2 Dec 2026): explain the game first, real screenshots, sign-up only on request -->
+  <section class="hero2" id="beranda">
+    <div class="h2-teks">
+      <p class="eyebrow">🌱 Game edukasi pengelolaan sampah · oleh <b>Sampahku.com</b></p>
+      <h1>Kelola sampah, pulihkan kotamu.</h1>
+      <p class="sub">Di <b>Terra Granuma</b> kamu mengurus lahan kecil di tepi jalan dan sungai: memungut dan memilah sampah, mengolahnya menjadi kompos, pelet plastik, dan energi, lalu menanam kebun dari kompos buatanmu sendiri. Main gratis langsung di browser, di HP maupun laptop.</p>
+      <div class="cta">
+        <button type="button" class="btn-main" data-auth="daftar">▶ Mulai Bermain, Gratis</button>
+        <a class="btn-alt" href="#cara-bermain">Lihat cara bermain</a>
+      </div>
+      <p class="sudah">Sudah punya akun? <button type="button" data-auth="login">Masuk di sini</button></p>
+    </div>
+    <figure class="h2-gambar">
+      <div class="layar"><img src="/assets/landing/shot_lahan.webp" width="1200" height="621" alt="Tangkapan layar permainan: lahan daur ulang pemain di tepi jalan dan sungai, dengan sampah yang bisa dipungut"></div>
+      <img class="hp" src="/assets/landing/shot_hp.webp" width="390" height="844" alt="Tampilan permainan di HP" loading="lazy">
+      <figcaption>Tampilan asli di dalam permainan</figcaption>
+    </figure>
+  </section>
 
-    <div class="authcol"><div class="auth" id="auth">
+  <section class="percaya" aria-label="Tentang permainan ini">
+    <span>✅ <b>Gratis</b> dimainkan</span>
+    <span>🚫 <b>Tanpa taruhan</b> &amp; tanpa pembelian wajib</span>
+    <span>🎓 <b>Edukasi</b> lingkungan</span>
+    <span>📱 Main di <b>browser</b>, tanpa unduh aplikasi</span>
+    <span>🌱 Dibuat oleh <b>Sampahku.com</b></span>
+  </section>
+
+  <section class="info" id="permainan">
+    <h2>Seperti apa permainannya?</h2>
+    <p>Semua gambar di bawah ini diambil langsung dari dalam permainan.</p>
+    <div class="galeri">
+      <figure><img src="/assets/landing/shot_pabrik.webp" width="840" height="450" alt="Panel Pabrik Pengolahan: sampah dipilah menjadi organik, plastik, kertas, logam, residu, dan B3" loading="lazy">
+        <figcaption><b>Pilah &amp; olah</b>Pilah sampah campur menjadi 6 jenis, lalu olah organik menjadi kompos dan plastik menjadi pelet atau pot.</figcaption></figure>
+      <figure><img src="/assets/landing/shot_pasar.webp" width="900" height="466" alt="Pasar Kota dengan kios pengepul, daur ulang, tani, warung, bengkel, dan toko energi" loading="lazy">
+        <figcaption><b>Pasar Kota</b>Jual hasil olahan ke pengepul, beli benih dan alat, pelajari mesin daur ulang di Pojok Peneliti.</figcaption></figure>
+      <figure><img src="/assets/landing/shot_alun.webp" width="900" height="466" alt="Alun-alun Bersama tempat pemain bertemu dan membuka lapak" loading="lazy">
+        <figcaption><b>Alun-alun Bersama</b>Bertemu pemain lain dan saling bertukar hasil kebun atau kompos di lapak.</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="info" id="cara-bermain">
+    <h2>Cara Bermain</h2>
+    <div class="steps">
+      <div class="step"><span>1</span><b>Buat akun</b><p>Pilih nama, tampilan karakter, dan kota lahanmu, lalu tonton prolog singkat.</p></div>
+      <div class="step"><span>2</span><b>Pungut &amp; angkut</b><p>Pungut sampah di sekitar lahan, atau kirim gerobak ke permukiman, pasar, dan tepi sungai.</p></div>
+      <div class="step"><span>3</span><b>Pilah &amp; olah</b><p>Pilah menjadi enam jenis, serahkan limbah B3 ke petugas berizin, olah organik dan plastik.</p></div>
+      <div class="step"><span>4</span><b>Tanam, panen, jual</b><p>Rawat kebun dengan kompos buatanmu dan jual hasilnya di Pasar Kota.</p></div>
+      <div class="step istimewa"><span>5</span><b>✨ Lencana istimewa</b><p>Gaia memilih Penjaga yang sungguh-sungguh merawat Bumi. Bukan soal keberuntungan, melainkan kebiasaan baikmu dari hari ke hari.</p></div>
+    </div>
+  </section>
+
+  <section class="info" id="belajar">
+    <h2>Yang dipelajari sambil bermain</h2>
+    <div class="belajar">
+      <div><b>♻️ Memilah sampah</b><p>Organik, plastik, kertas, logam &amp; kaca, residu, dan limbah B3 punya jalurnya masing-masing.</p></div>
+      <div><b>🌿 Kompos &amp; daur ulang</b><p>Sampah organik menjadi kompos untuk kebun; plastik menjadi pelet dan pot.</p></div>
+      <div><b>⚡ Energi dari sampah</b><p>Biogas dan panel surya mengisi baterai lahanmu, dan setiap kWh tercatat asal-usulnya.</p></div>
+      <div><b>🌊 Sampah &amp; sungai</b><p>Sampah yang dibiarkan hanyut menumpuk di hilir dan bisa membanjiri jalan.</p></div>
+    </div>
+  </section>
+
+  <section class="info cerita" id="cerita">
+    <img src="/assets/landing/hero.webp?v=2" alt="Ilustrasi cerita: Gaia, jiwa Bumi, di antara kota yang tercemar dan kota hijau" loading="lazy">
+    <div>
+      <h2>Cerita: The Calling of Gaia</h2>
+      <p>Kota tumbuh dan sampah terus menumpuk. Gaia, jiwa Bumi, merasakan setiap luka di tanah, sungai, dan udara. Ia tidak membutuhkan lebih banyak janji, ia membutuhkan tindakan. Hari ini Gaia memanggilmu untuk membangun peradaban baru, dimulai dari kotamu sendiri.</p>
+    </div>
+  </section>
+
+  <section class="info" id="mitra" hidden>
+    <h2>🤝 Mitra Hijau</h2>
+    <p>Perusahaan dan lembaga yang mendukung gerakan pengelolaan sampah di Terra Granuma.</p>
+    <div class="mitra-grid" id="mitraGrid"></div>
+  </section>
+
+  <section class="info" id="faq">
+    <h2>Tanya Jawab</h2>
+    <div class="faq">
+      <details><summary>Apakah harus membayar untuk bermain?</summary><p>Tidak. Semua fitur bisa dimainkan gratis. Tidak ada taruhan atau undian berhadiah uang. Kamu boleh berdonasi secara sukarela untuk mendukung kami, dan donatur mendapat Gaia Coin sebagai ucapan terima kasih.</p></details>
+      <details><summary>Apakah Gaia Coin bisa ditukar dengan uang?</summary><p>Saat ini tidak bisa, dan jual-beli Gaia Coin di luar permainan dilarang. Ke depan GC mungkin dikembangkan menjadi aset digital yang lebih mencerminkan keadaan lingkungan, tetapi rencana itu belum berlaku dan bukan janji keuntungan. Selengkapnya di <a href="/kebijakan">Syarat &amp; Kebijakan Privasi</a>.</p></details>
+      <details><summary>Apakah permainan ini gratis?</summary><p>Ya, gratis dimainkan langsung di browser tanpa mengunduh aplikasi.</p></details>
+      <details><summary>Cocok untuk siapa?</summary><p>Pelajar, guru, komunitas, dan siapa pun yang ingin belajar mengelola sampah dengan cara yang menyenangkan. Pemain di bawah 13 tahun sebaiknya didampingi orang tua atau guru.</p></details>
+      <details><summary>Siapa pembuatnya?</summary><p>Terra Granuma dibuat oleh tim <b>Sampahku.com</b> sebagai media edukasi pengelolaan sampah.</p></details>
+      <details><summary>Data apa yang disimpan?</summary><p>Nama pengguna, email, dan kemajuan permainanmu. Penjelasan lengkapnya ada di <a href="/kebijakan">Syarat &amp; Kebijakan Privasi</a>.</p></details>
+    </div>
+  </section>
+
+  <section class="info" id="istilah">
+    <h2>Kamus Istilah &amp; Singkatan</h2>
+    <input type="search" id="kmsCari" class="kms-cari" placeholder="🔎 Cari istilah, misalnya: listrik, plastik, BHI…" autocomplete="off" aria-label="Cari istilah">
+    <div class="kms" id="kmsDaftar"></div>
+    <p class="kms-kosong" id="kmsKosong" hidden>Istilah tidak ditemukan.</p>
+  </section>
+</main>
+<footer>
+  <p><b>TERRA GRANUMA</b> · game edukasi pengelolaan sampah · dibuat oleh <b>Sampahku.com</b></p>
+  <p><a href="/kebijakan">Syarat &amp; Kebijakan Privasi</a> · <a href="#faq">Tanya Jawab</a> · Gratis, tanpa taruhan, donasi sukarela</p>
+</footer>
+
+<!-- sign-up / login: opens on request instead of filling the first screen -->
+<div id="authBox" hidden role="dialog" aria-modal="true" aria-label="Daftar atau masuk">
+  <div class="auth-wrap">
+    <button type="button" class="auth-x" id="authTutup" aria-label="Tutup">✕</button>
+    <div class="auth" id="auth">
       <div class="tabs" role="tablist" aria-label="Daftar atau masuk">
         <button type="button" role="tab" id="tabDaftar" aria-selected="true" aria-controls="formDaftar">👥 Daftar</button>
         <button type="button" role="tab" id="tabLogin" aria-selected="false" aria-controls="formLogin">↪ Login</button>
       </div>
 
       <form id="formDaftar" role="tabpanel" aria-labelledby="tabDaftar" novalidate>
-        <h2>Mulai perjalananmu bersama Gaia</h2>
-        <p class="lead">Buat akun dan bangun peradaban baru di Terra Granuma.</p>
+        <h2>Buat akun gratis</h2>
+        <p class="lead">Akun dipakai untuk menyimpan kemajuan permainanmu. Tanpa biaya.</p>
         <div class="field">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>
           <input id="dUser" name="username" autocomplete="username" placeholder="Nama Pengguna" aria-label="Nama pengguna" required minlength="3" maxlength="24">
@@ -263,10 +429,11 @@ footer b{color:#3f8160}
           <button class="eye" type="button" data-eye="dPass" aria-label="Tampilkan kata sandi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
         </div>
         <p class="msg" id="dMsg" role="alert"></p>
-        <button class="go" id="dGo" type="submit">Daftar Sekarang ›</button>
+        <button class="go" id="dGo" type="submit">Buat Akun &amp; Mulai ›</button>
         <div class="or">atau</div>
         <button class="google" type="button" disabled aria-disabled="true"><b class="g">G</b> Daftar dengan Google <small>segera hadir</small></button>
         <p class="switch">Sudah punya akun? <button type="button" data-tab="login">Masuk</button></p>
+        <p class="kecil">Dengan membuat akun kamu menyetujui <a href="/kebijakan" target="_blank" rel="noopener">Syarat &amp; Kebijakan Privasi</a>.</p>
       </form>
 
       <form id="formLogin" role="tabpanel" aria-labelledby="tabLogin" hidden novalidate>
@@ -285,56 +452,11 @@ footer b{color:#3f8160}
         <button class="go" id="lGo" type="submit">Masuk ›</button>
         <div class="or">atau</div>
         <button class="google" type="button" disabled aria-disabled="true"><b class="g">G</b> Masuk dengan Google <small>segera hadir</small></button>
-        <p class="switch">Belum punya akun? <button type="button" data-tab="daftar">Daftar</button></p>
+        <p class="switch">Belum punya akun? <button type="button" data-tab="daftar">Buat akun gratis</button></p>
       </form>
-    </div></div>
-  </section>
-
-  <section class="strip" aria-label="Fitur utama">
-    <article class="card"><img src="/assets/landing/ic_pabrik.webp" alt=""><div><h3>Bangun WTE</h3><p>Ubah sampah menjadi energi bersih (Waste-to-Energy) dan sumber daya berharga.</p></div></article>
-    <article class="card"><img src="/assets/landing/ic_kota.webp" alt=""><div><h3>Pulihkan Kota</h3><p>Bersihkan, kembangkan, dan hidupkan kembali kota-kota di Bumi.</p></div></article>
-    <article class="card"><img src="/assets/landing/ic_bumi.webp" alt=""><div><h3>Selamatkan Bumi</h3><p>Kurangi polusi, seimbangkan ekosistem, dan wujudkan Bumi yang lestari.</p></div></article>
-    <article class="card prog">
-      <h3>📊 Sistem Progres Game</h3>
-      <div class="badges"><img src="/assets/landing/b_bhi.webp" alt="BHI"><img src="/assets/landing/b_zwm.webp" alt="ZWM"><img src="/assets/landing/b_tier.webp" alt="Tier"></div>
-      <p>Kembangkan nilaimu (BHI, ZWM) dan naikkan <b>Tier</b> untuk membuka lebih banyak fasilitas dan teknologi!</p>
-    </article>
-  </section>
-
-  <section class="info" id="tentang">
-    <h2>Tentang Terra Granuma</h2>
-    <p>Terra Granuma adalah game simulasi pengelolaan sampah. Kamu memulai dari lahan kecil berpagar di depan jalan dan sungai: mengangkut sampah dari permukiman, pasar, dan tepi sungai, memilahnya menjadi enam fraksi, lalu mengolahnya menjadi kompos, pelet plastik, dan pot daur ulang. Setiap gram tercatat dalam neraca massa, tidak ada sampah yang hilang begitu saja.</p>
-  </section>
-
-  <section class="info" id="cerita">
-    <h2>Cerita: The Calling of Gaia</h2>
-    <p>Bumi memiliki siklusnya sendiri, namun kota tumbuh dan sampah terus menumpuk. Gaia, jiwa Bumi, telah menyaksikan perjalanan peradaban manusia dan merasakan setiap luka di tanah, sungai, dan udara. Ia tidak membutuhkan lebih banyak janji, ia membutuhkan tindakan. Hari ini Gaia memanggilmu untuk membangun peradaban baru, dimulai dari kotamu sendiri.</p>
-  </section>
-
-  <section class="info" id="mitra" hidden>
-    <h2>🤝 Mitra Hijau</h2>
-    <p>Perusahaan dan lembaga yang mendukung gerakan pengelolaan sampah di Terra Granuma.</p>
-    <div class="mitra-grid" id="mitraGrid"></div>
-  </section>
-  <section class="info" id="istilah">
-    <h2>Kamus Istilah &amp; Singkatan</h2>
-    <input type="search" id="kmsCari" class="kms-cari" placeholder="🔎 Cari istilah, misalnya: listrik, plastik, BHI…" autocomplete="off" aria-label="Cari istilah">
-    <div class="kms" id="kmsDaftar"></div>
-    <p class="kms-kosong" id="kmsKosong" hidden>Istilah tidak ditemukan.</p>
-  </section>
-
-  <section class="info" id="cara-bermain">
-    <h2>Cara Bermain</h2>
-    <div class="steps">
-      <div class="step"><span>1</span><b>Daftar &amp; terima panggilan</b><p>Buat akun, saksikan opening cinematic, lalu terima panggilan Gaia.</p></div>
-      <div class="step"><span>2</span><b>Angkut sampah</b><p>Kirim gerobak ke permukiman, pasar, atau tepi sungai dan bawa muatannya ke gerbang.</p></div>
-      <div class="step"><span>3</span><b>Pilah &amp; olah</b><p>Pilah menjadi enam fraksi, serahkan B3 ke jalur khusus, olah organik dan plastik.</p></div>
-      <div class="step"><span>4</span><b>Tanam, panen, jual</b><p>Rawat Kebun Gaia dengan kompos buatanmu dan jual hasilnya di Pasar Kota.</p></div>
-      <div class="step istimewa"><span>5</span><b>✨ Raih lencana istimewa</b><p>Bermainlah untuk mendapatkan <i>special badge</i> sebagai orang yang terpilih oleh Gaia. Tidak semua orang layak mendapatkannya.</p></div>
     </div>
-  </section>
-</main>
-<footer>TERRA GRANUMA · Peradaban Bumi Baru · Chapter I — The Calling of Gaia<br><b>by Sampahku.com</b></footer>
+  </div>
+</div>
 
 <!-- opening cinematic: plays right after sign-up, ends with "Aku menerima panggilanmu" / "Ulangi cinematic" -->
 <div id="setupBox" hidden role="dialog" aria-modal="true" aria-labelledby="setupTitle">
@@ -359,7 +481,7 @@ footer b{color:#3f8160}
         <span class="t">Rambut</span><div class="sw" id="sw_rambut" role="radiogroup" aria-label="Warna rambut"></div>
         <span class="t">Kulit</span><div class="sw" id="sw_kulit" role="radiogroup" aria-label="Warna kulit"></div>
       </div>
-      <button type="button" class="mulai" id="setupGo">▶ Mulai & Tonton Prolog</button>
+      <button type="button" class="mulai" id="setupGo">▶ MULAI</button>
       <p class="note">Setelah prolog, Gaia membawamu ke lahan pertamamu di kota pilihanmu.</p>
     </div>
   </div>
@@ -415,9 +537,8 @@ $('kmsCari').oninput = e => {
   document.querySelectorAll('.kms-g').forEach(g => { g.hidden = !g.querySelector('.kms-i:not([hidden])'); });
   $('kmsKosong').hidden = ada > 0;
 };
-/* theme song during character setup: turned off after the rename (the song is titled with the old name).
-   Set TEMA_AKTIF = true and put a new song file in TEMA_SRC to bring it back. */
-const TEMA_AKTIF = false, TEMA_SRC = '/assets/musik/tema_terra_nova.m4a';
+/* theme song during character setup: "Terra Granuma" by Ukolabs (2 Dec 2026, replaces the pre-rename song). */
+const TEMA_AKTIF = true, TEMA_SRC = '/assets/musik/tema_terra_granuma.m4a';
 const tema = { a: null, h: null,
   mulai() {
     if (!TEMA_AKTIF) return;
@@ -439,6 +560,7 @@ $('temaBtn').onclick = () => {
   $('temaBtn').setAttribute('aria-label', mati ? 'Putar lagu tema' : 'Matikan lagu tema');
 };
 function showSetup() {
+  if ($('authBox')) $('authBox').hidden = true;
   tema.mulai();
   $('setupNama').value = setup.nama || username || '';
   document.querySelectorAll('.gpick button').forEach(b => {
@@ -479,7 +601,16 @@ function showTab(which) {
 $('tabDaftar').onclick = () => showTab('daftar');
 $('tabLogin').onclick = () => showTab('login');
 document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => showTab(b.dataset.tab));
-$('topMasuk').onclick = () => { showTab('login'); $('auth').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+function bukaAuth(tab) {
+  $('authBox').hidden = false; document.body.style.overflow = 'hidden';
+  showTab(tab === 'login' ? 'login' : 'daftar');
+}
+function tutupAuth() { $('authBox').hidden = true; document.body.style.overflow = ''; }
+$('topMasuk').onclick = () => bukaAuth('login');
+document.querySelectorAll('[data-auth]').forEach(b => b.onclick = () => bukaAuth(b.dataset.auth));
+$('authTutup').onclick = tutupAuth;
+$('authBox').addEventListener('click', e => { if (e.target === $('authBox')) tutupAuth(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('authBox').hidden) tutupAuth(); });
 document.querySelectorAll('[data-eye]').forEach(b => b.onclick = () => {
   const inp = $(b.dataset.eye), show = inp.type === 'password';
   inp.type = show ? 'text' : 'password';
@@ -557,7 +688,7 @@ const navLinks = [...document.querySelectorAll('.links a')];
 const io = new IntersectionObserver(es => es.forEach(en => {
   if (en.isIntersecting) navLinks.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + en.target.id));
 }), { rootMargin: '-45% 0px -50% 0px' });
-['beranda', 'tentang', 'cerita', 'cara-bermain'].forEach(id => io.observe($(id)));
+['beranda', 'permainan', 'cara-bermain', 'faq', 'istilah'].forEach(id => io.observe($(id)));
 </script>
 <script>
 // Mitra Hijau wall: active sponsor slots (hidden when there are none)

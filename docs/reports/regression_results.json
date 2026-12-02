@@ -1,9 +1,9 @@
 {
-  "passed": 107,
+  "passed": 109,
   "failed": 0,
-  "total": 107,
-  "p95_ms": 98.2,
-  "snapshot_bytes": 19965,
+  "total": 109,
+  "p95_ms": 48.3,
+  "snapshot_bytes": 20345,
   "results": [
     {
       "ff": "FF01",
@@ -99,7 +99,7 @@
       "ff": "FF04",
       "status": "PASS",
       "name": "River floating trash spawns & conserves missed mass (downstream pile, overflow to backlog)",
-      "detail": "saw_spawn=True, hilir=2710g, backlog=0g"
+      "detail": "saw_spawn=True, hilir=1300g, backlog=0g"
     },
     {
       "ff": "FF04",
@@ -596,7 +596,7 @@
     {
       "ff": "FF24",
       "status": "PASS",
-      "name": "Perf: API p95=98.2ms (<=500ms), shell_gz=98.5KB (<=250KB), snapshot=19.5KB (<=20KB)",
+      "name": "Perf: API p95=48.3ms (<=500ms), shell_gz=102.1KB (<=250KB), snapshot=19.9KB (<=20KB)",
       "detail": ""
     },
     {
@@ -609,6 +609,18 @@
       "ff": "FF28",
       "status": "PASS",
       "name": "Sponsor: max 100 companies at once; slots end automatically and free up",
+      "detail": ""
+    },
+    {
+      "ff": "FF30",
+      "status": "PASS",
+      "name": "Donor GC: admin only, unknown account / huge amount refused, GC credited by email, logged, not Self-Made",
+      "detail": ""
+    },
+    {
+      "ff": "FF30",
+      "status": "PASS",
+      "name": "Sponsored event: 'soon' kinds and >25% refused; event listed publicly with sponsor; +10% on processed-product sales",
       "detail": ""
     },
     {

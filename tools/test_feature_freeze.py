@@ -637,6 +637,39 @@ def main():
             dbs.execute("DELETE FROM sponsor")
         check("FF28", "Sponsor: max 100 companies at once; slots end automatically and free up", penuh and aktif_nanti == 1 and bisa_lagi)
 
+        # Donor GC (manual, admin) + sponsored bonus events (framework)
+        st_dnon = req2("POST", "/admin/beri_gc", {"akun": "ff_tester", "gc": 1000})[0]
+        st_dx, _, _, _ = req("POST", "/admin/beri_gc", {"akun": "tidak_ada_xyz", "gc": 1000})
+        st_dbig, _, _, _ = req("POST", "/admin/beri_gc", {"akun": "ff_biasa", "gc": 10**12})
+        koin0 = req2("GET", "/state")[1]["state"]["koin"]
+        st_dok, _, _, _ = req("POST", "/admin/beri_gc", {"akun": "biasa@teranova.local", "gc": 50000, "catatan": "uji donasi"})
+        s_don = req2("GET", "/state")[1]["state"]
+        st_dl, raw_dl, _, _ = req("GET", "/admin/beri_gc")
+        check("FF30", "Donor GC: admin only, unknown account / huge amount refused, GC credited by email, logged, not Self-Made",
+              st_dnon == 403 and st_dx == 400 and st_dbig == 400 and st_dok == 200 and s_don["koin"] == koin0 + 50000
+              and s_don["wallet"]["donasi_gc"] == 50000 and s_don["wallet"]["self_made_provisional"] is False and json.loads(raw_dl)["items"][0]["gc"] == 50000)
+        import sqlite3 as _sq3
+        from engine import sponsor as SP2, event_sponsor as EV
+        png2 = "data:image/png;base64," + base64.b64encode(bytes([137, 80, 78, 71, 13, 10, 26, 10]) + bytes(64)).decode()
+        with _sq3.connect(server.DB_PATH) as dbe:
+            sp_id, _, _ = SP2.tambah(dbe, {"nama": "PT Event Uji", "paket": "bulanan", "logo": png2})
+        st_evsoon, _, _, _ = req("POST", "/admin/event/buat", {"sponsor_id": sp_id, "judul": "Uji segera", "jenis": "poin_hijau", "nilai": 10, "hari": 3})
+        st_evbig, _, _, _ = req("POST", "/admin/event/buat", {"sponsor_id": sp_id, "judul": "Uji besar", "jenis": "harga_jual", "nilai": 90, "hari": 3})
+        st_ev, _, _, _ = req("POST", "/admin/event/buat", {"sponsor_id": sp_id, "judul": "Pekan Kompos", "jenis": "harga_jual", "nilai": 10, "hari": 3})
+        st_evp, raw_evp, _, _ = req("GET", "/event")
+        evs = json.loads(raw_evp)["items"]
+        sv2 = G.state_awal(1_000_000); sv2["diterima"] = True; sv2["kompos_g"] = 5000
+        cfg_ev = dict(G.DEFAULT_CONFIG); cfg_ev["event_bonus"] = EV.bonus(evs)
+        k0 = sv2["koin"]; msg_ev = G.aksi(sv2, {"aksi": "jual_kompos"}, time.time(), cfg_ev); naik_ev = sv2["koin"] - k0
+        sv3 = G.state_awal(1_000_000); sv3["diterima"] = True; sv3["kompos_g"] = 5000
+        k1 = sv3["koin"]; G.aksi(sv3, {"aksi": "jual_kompos"}, time.time(), dict(G.DEFAULT_CONFIG)); naik_biasa = sv3["koin"] - k1
+        with _sq3.connect(server.DB_PATH) as dbe:
+            dbe.execute("DELETE FROM event_sponsor"); dbe.execute("DELETE FROM sponsor")
+        server.EVENT_CACHE["t"] = 0.0
+        check("FF30", "Sponsored event: 'soon' kinds and >25% refused; event listed publicly with sponsor; +10% on processed-product sales",
+              st_evsoon == 400 and st_evbig == 400 and st_ev == 200 and st_evp == 200 and len(evs) == 1 and evs[0]["sponsor"] == "PT Event Uji"
+              and naik_ev == naik_biasa + naik_biasa // 10 and "Mitra Hijau" in msg_ev)
+
         # 100-player preparation: light plaza polls, rooms of 50, admin moderation (block / unblock / close booth)
         st_l, d_l = req2("POST", "/alun/hadir", {"x": 800, "y": 700, "lengkap": False})
         st_f, d_f = req2("POST", "/alun/hadir", {"x": 800, "y": 700})

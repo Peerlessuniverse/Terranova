@@ -3,6 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="/assets/manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="/assets/img/app_192.png">
+<link rel="apple-touch-icon" href="/assets/img/app_192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Terra Granuma">
 <title>TERRA GRANUMA · Peradaban Bumi Baru</title>
 <style>
 :root{--bg:#0a1f18;--panel:rgba(11,34,26,.8);--gold:#f3d98b;--gold-b:#c9b25f88;--leaf:#7bd88f;--txt:#fbf5df;--muted:#b9d4c4;--top:62px;--nav:68px}
@@ -194,6 +200,25 @@ details.tut h5{margin:10px 0 4px;font-size:13px;color:#e8f07a}
 .tut-alt{font-size:12.5px;margin:8px 0 0}
 .tut-grid{grid-template-columns:1fr !important}
 .misi.rahasia{border-style:dashed;opacity:.85}
+#eventBar{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--top) + 50px);z-index:15;display:flex;align-items:center;gap:4px;max-width:calc(100vw - 24px);
+  background:linear-gradient(#fff8e1,#fdeec2);border:2px solid #e0b040;border-radius:999px;padding:3px 4px 3px 4px;box-shadow:0 6px 16px #0006}
+#eventBar[hidden]{display:none}
+#eventBuka{display:flex;align-items:center;gap:8px;border:0;background:none;color:#4a3410;font-weight:700;font-size:13px;cursor:pointer;min-width:0;padding:2px 6px}
+#eventBuka span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#eventLogo{height:24px;max-width:60px;object-fit:contain;background:#fff;border-radius:6px;padding:1px 3px}
+#eventTutup{border:0;background:#4a341022;color:#4a3410;width:26px;height:26px;border-radius:50%;cursor:pointer;flex:none}
+body.sheet-on #eventBar,body.cine #eventBar{display:none}
+#putarBox{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:20px;background:radial-gradient(circle at 50% 30%,#1f5a3d,#0b241a 75%)}
+#putarBox[hidden]{display:none}
+.putar-kartu{max-width:340px;text-align:center;color:#f3f7ef;display:grid;gap:12px;justify-items:center}
+.putar-kartu h3{margin:4px 0 0;font:700 22px/1.25 Georgia,serif;color:#f4d98a}
+.putar-kartu p{margin:0;font-size:15px;line-height:1.5;color:#d8e6d6}
+.putar-kartu small{color:#9fb6a6;font-size:12.5px}
+.putar-kartu button{min-height:48px;width:100%;border-radius:12px;font-weight:700;font-size:16px}
+#putarTegak{background:transparent;border:1.5px solid #ffffff55;color:#e9f1e6}
+.putar-hp{width:64px;height:110px;border:5px solid #e9f1e6;border-radius:14px;display:grid;place-items:center;font-size:30px;animation:putarHp 2.4s ease-in-out infinite}
+@keyframes putarHp{0%,25%{transform:rotate(0)}55%,85%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
+@media (prefers-reduced-motion:reduce){.putar-hp{animation:none;transform:rotate(-90deg)}}
 .spon-card{align-items:center;text-align:center}
 .spon-card img{width:100%;max-width:200px;height:80px;object-fit:contain;background:#fff;border-radius:10px;padding:6px;margin:0 auto 4px;display:block}
 .chip.vit-lelah{border-color:#e0a030;background:#4a3410cc}
@@ -427,6 +452,12 @@ button.link{min-height:0;padding:0 4px;background:none;border:none;color:var(--g
   #pre .body{padding:18px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* small phones sideways (e.g. iPhone 13 in Safari: 664 px wide): avatar only, so the buttons never cover the name */
+@media (orientation:landscape) and (max-height:520px) and (max-width:760px){
+  .pl{flex:none!important}
+  .pl > div:not(.av-dot){display:none}
+  #bRadio{display:none}
+}
 /* #6 phone turned sideways: slim bars so the map gets the height */
 @media (orientation:landscape) and (max-height:520px){
   #top{padding:3px 8px;gap:6px;flex-wrap:nowrap}
@@ -482,6 +513,7 @@ button.link{min-height:0;padding:0 4px;background:none;border:none;color:var(--g
     <button class="ib" id="bRadio" type="button" title="Gaia Radio: putar / stop" aria-label="Gaia Radio putar atau stop">📻</button>
 
     <button class="ib" id="bSfx" type="button" title="Efek suara" aria-label="Efek suara">🔊</button>
+    <button class="ib" id="bLayar" type="button" title="Layar penuh &amp; mendatar" aria-label="Layar penuh dan mendatar" hidden>⛶</button>
   </div>
   <div class="chips">
     <button type="button" class="chip" data-open="info:koin" data-tip="Gaia Coin: uang dalam game. Klik untuk detail"><img src="/assets/img/ui_coin.png" alt=""><span class="cv"><span id="tCoin">1.000.000</span><small>Gaia Coin</small></span></button>
@@ -534,6 +566,19 @@ button.link{min-height:0;padding:0 4px;background:none;border:none;color:var(--g
 
 <!-- Dynamic Sheet -->
 <section id="sheet" hidden aria-label="Panel aksi"></section>
+<!-- sponsored bonus event banner (Mitra Hijau) -->
+<div id="eventBar" hidden><button type="button" id="eventBuka" data-open="sponsor"><img id="eventLogo" alt=""><span id="eventTeks"></span></button><button type="button" id="eventTutup" aria-label="Sembunyikan">✕</button></div>
+<!-- phones held upright: ask to turn the phone (iPhone cannot be locked by a web page); Android locks itself after the first tap -->
+<div id="putarBox" hidden role="dialog" aria-modal="true" aria-labelledby="putarJudul">
+  <div class="putar-kartu">
+    <div class="putar-hp" aria-hidden="true"><span>🌍</span></div>
+    <h3 id="putarJudul">Putar HP-mu ke posisi mendatar</h3>
+    <p>Terra Granuma paling nyaman dimainkan mendatar: lahan terlihat lebih luas dan tombol lebih mudah dijangkau.</p>
+    <button type="button" class="act hint" id="putarKunci" hidden>⛶ Main mendatar (layar penuh)</button>
+    <button type="button" id="putarTegak">Tetap main tegak</button>
+    <small>Kunci rotasi aktif? Matikan dulu di pusat kontrol HP-mu.</small>
+  </div>
+</div>
 
 <!-- Bottom Navigation (§4: Pabrik, Angkut, Pasar, Kota, Bumi) -->
 <div id="musToast" role="status" aria-live="polite"></div>
@@ -572,7 +617,7 @@ button.link{min-height:0;padding:0 4px;background:none;border:none;color:var(--g
 <script src="/assets/tn_mesin.js?v=e4"></script>
 <script src="/assets/tn_suara.js?v=c1"></script>
 <script src="/assets/tn_istilah.js?v=2"></script>
-<script src="/assets/ff_modules.js?v=b2"></script>
+<script src="/assets/ff_modules.js?v=b7"></script>
 <script>
 const el = id => document.getElementById(id);
 const esc = s => (window.TN_FF ? window.TN_FF.esc(s) : String(s ?? ''));
@@ -630,6 +675,46 @@ statusMusik();
 // the menu panel is semi-transparent: hide the Gaia bar / river alert behind it so texts never overlap
 new MutationObserver(() => document.body.classList.toggle('sheet-on', !el('sheet').hidden)).observe(el('sheet'), { attributes: true, attributeFilter: ['hidden'] });
 addEventListener('pointerdown', () => window.TN_SUARA && TN_SUARA.mulai(), { once: true, capture: true });
+/* ---- Phones: play in landscape (2 Dec 2026) ----
+   Android (Chrome / Samsung Internet): the first tap enters fullscreen and locks the screen to landscape.
+   iPhone (Safari cannot lock orientation): a "turn your phone" screen while held upright, with "keep playing upright".
+   The choice to play upright is remembered; the ⛶ button in the top bar turns landscape mode back on. */
+const HP = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 540;
+const TEGAK_KEY = 'tn_main_tegak';
+const bacaTegak = () => { try { return localStorage.getItem(TEGAK_KEY) === '1'; } catch (e) { return false; } };
+const IPHONE = /iPhone|iPod/.test(navigator.userAgent);   // iPhone Safari: no fullscreen / orientation lock for web pages
+const bisaKunci = () => !IPHONE && !!(document.documentElement.requestFullscreen && screen.orientation && screen.orientation.lock);
+async function kunciMendatar() {
+  if (!bisaKunci()) return false;
+  try {
+    if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    await screen.orientation.lock('landscape');
+    return true;
+  } catch (e) { return false; }
+}
+function cekPutar() {
+  const tegak = matchMedia('(orientation: portrait)').matches;
+  el('putarBox').hidden = !(HP && tegak && !bacaTegak());
+  el('putarKunci').hidden = !bisaKunci();
+}
+if (HP) {
+  el('bLayar').hidden = false;
+  matchMedia('(orientation: portrait)').addEventListener('change', cekPutar);
+  addEventListener('resize', cekPutar);
+  addEventListener('pointerdown', e => {   // a user gesture is required for fullscreen + orientation lock
+    if (bacaTegak() || document.fullscreenElement || e.target.closest('#putarTegak, #bLayar')) return;
+    kunciMendatar().then(cekPutar);
+  }, { capture: true });
+  el('putarTegak').onclick = () => { try { localStorage.setItem(TEGAK_KEY, '1'); } catch (e) {} cekPutar(); };
+  el('putarKunci').onclick = () => kunciMendatar().then(cekPutar);
+  el('bLayar').onclick = () => {
+    try { localStorage.removeItem(TEGAK_KEY); } catch (e) {}
+    if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); try { localStorage.setItem(TEGAK_KEY, '1'); } catch (e) {} }
+    else kunciMendatar().then(cekPutar);
+    cekPutar();
+  };
+  cekPutar();
+}
 document.addEventListener('input', e => { if (e.target.id === 'lpHarga') e.target.value = e.target.value.replace(/[^0-9]/g, '').slice(0, 8); });
 document.addEventListener('change', e => {
   if (e.target.id === 'lpBarang') { el('sheet')._html = ''; renderSheet(); }   // amount options follow the chosen goods
@@ -2263,6 +2348,17 @@ function stepObj(o) {
 }
 let vitHabisLalu = false;
 const stepAvatar = () => stepObj(av);
+// sponsored bonus event banner: shows the event with the shortest time left; hidden for this session when closed
+window.TN_EVENT_UPDATE = L => {
+  const e = (L || [])[0], tutup = (() => { try { return sessionStorage.getItem('tn_event_tutup'); } catch (x) { return null; } })();
+  if (!e || tutup === String(e.id)) { el('eventBar').hidden = true; return; }
+  el('eventLogo').src = e.logo;
+  el('eventTeks').textContent = `🎉 ${e.judul} bersama ${e.sponsor} · ${e.label.replace(/ \(.*?\)/, '')}`;
+  el('eventBar').hidden = false;
+  el('eventTutup').onclick = () => { try { sessionStorage.setItem('tn_event_tutup', String(e.id)); } catch (x) {} el('eventBar').hidden = true; };
+};
+setTimeout(() => window.TN_FF && TN_FF.loadEvent(), 1500);
+setInterval(() => window.TN_FF && TN_FF.loadEvent(), 300000);
 // Evaluasi 30 Nov #3: low Vitality slows the character down (below 20 %: 70 % speed, exhausted at 0 %: 45 %)
 function lajuVit() { const v = state ? (state.vitality ?? 100) : 100; return v <= 0 ? 0.45 : v < 20 ? 0.7 : 1; }
 function spawnBurst(x, y, col) {

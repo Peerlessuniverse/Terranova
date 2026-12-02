@@ -23,6 +23,7 @@ from pathlib import Path
 from engine.catalog import load_seed, make_quote, query_catalog
 from engine import alun as ALUN
 from engine import sponsor as SPONSOR
+from engine import event_sponsor as EVENT
 from engine.gameplay import (
     DEFAULT_CONFIG,
     TITIK_DALAM,
@@ -34,6 +35,7 @@ from engine.gameplay import (
     meta_statis,
     migrasi_state,
     perlu,
+    push_celebration,
     ringkasan_ekstra,
     road_y,
     settle_waktu,
@@ -218,8 +220,20 @@ def masuk_akun(data, ip):
         return {"id": row[0], "username": row[1]}, buat_sesi(db, row[0])
 
 
+EVENT_CACHE = {"t": 0.0, "aktif": []}   # running sponsored events (re-read every 30 s or after an admin change)
+
+
+def event_aktif():
+    kini = time.time()
+    if kini - EVENT_CACHE["t"] > 30:
+        with sqlite3.connect(DB_PATH, timeout=10) as db:
+            EVENT_CACHE.update(t=kini, aktif=EVENT.daftar_aktif(db, kini))
+    return EVENT_CACHE["aktif"]
+
+
 def transaksi(akun_id, payload=None, key=None):
     cfg = get_active_config()
+    cfg["event_bonus"] = EVENT.bonus(event_aktif())   # never stored in the config versions
     db = sqlite3.connect(DB_PATH, timeout=10)
     try:
         with db:
@@ -452,6 +466,45 @@ def alun_batal(akun_id, lapak_id):
     return {"ok": True, "pesan": "Barang ditarik dari booth."}
 
 
+# ---------------------------------------------------------------- Gaia Coin for donors (admin, manual)
+DONASI_GC_MAKS = 100_000_000   # per grant, protects against typos
+
+
+def admin_beri_gc(admin, data):
+    """Give Gaia Coin to a donor after the donation arrived through the official Mayar link (checked by the owner)."""
+    siapa = str(data.get("akun", "")).strip()
+    gc = data.get("gc")
+    perlu(isinstance(gc, int) and 1 <= gc <= DONASI_GC_MAKS, f"Jumlah GC 1–{DONASI_GC_MAKS:,}.".replace(",", "."))
+    catatan = " ".join(str(data.get("catatan", "")).split())[:120]
+    cfg = get_active_config()
+    db = sqlite3.connect(DB_PATH, timeout=10)
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT id, username FROM akun WHERE username = ? OR email = ?", (siapa, siapa.lower())).fetchone()
+        perlu(row is not None, "Akun tidak ditemukan. Isi nama pengguna atau email akun game donatur.")
+        r = db.execute("SELECT data FROM pemain_akun WHERE akun_id=?", (row[0],)).fetchone()
+        perlu(r is not None, "Pemain ini belum memulai permainan.")
+        kini = time.time()
+        s = migrasi_state(json.loads(r[0]), cfg)
+        settle_waktu(s, kini)
+        s["koin"] += gc
+        s["wallet"]["donasi_gc"] = s["wallet"].get("donasi_gc", 0) + gc
+        s["wallet"]["self_made_provisional"] = False   # Pay to Build, Play to Achieve: bought GC never counts as earned
+        push_celebration(s, "coin", f"Terima kasih atas donasimu! +{gc:,} GC".replace(",", "."),
+                         "Dukunganmu membantu Terra Granuma terus berkembang. 💚", 3, kini)
+        db.execute("INSERT OR REPLACE INTO pemain_akun VALUES(?,?)", (row[0], json.dumps(s)))
+        db.execute("INSERT INTO donasi_gc(akun_id, gc, catatan, oleh, waktu) VALUES(?,?,?,?,?)", (row[0], gc, catatan, admin["username"], kini))
+        pesan = f"{gc:,} GC diberikan kepada {row[1]}".replace(",", ".") + (f" ({catatan})." if catatan else ".")
+        admin_catat(db, admin, pesan)
+        db.commit()
+    finally:
+        if db.in_transaction:
+            db.rollback()
+        db.close()
+    PROFIL_CACHE.pop(row[0], None)
+    return {"ok": True, "pesan": pesan}
+
+
 # ---------------------------------------------------------------- moderation (admin)
 def admin_catat(db, akun, alasan):
     ver = db.execute("SELECT COALESCE(MAX(version), 1) FROM config_version").fetchone()[0]
@@ -553,7 +606,7 @@ def build_leaderboard_fixture(board="sustainability", my_state=None):
 INTRO_MIME = {
     ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
     ".css": "text/css; charset=utf-8", ".json": "application/json", ".webp": "image/webp",
-    ".m4a": "audio/mp4", ".ogg": "audio/ogg", ".vtt": "text/vtt; charset=utf-8", ".md": "text/markdown; charset=utf-8",
+    ".m4a": "audio/mp4", ".ogg": "audio/ogg", ".mp4": "video/mp4", ".vtt": "text/vtt; charset=utf-8", ".md": "text/markdown; charset=utf-8",
 }
 
 
@@ -620,6 +673,8 @@ class Layanan(BaseHTTPRequestHandler):
             akun = self.akun()
             halaman = "web/index.html" if akun and sudah_diterima(akun["id"]) else "web/landing.html"
             self.kirim((ROOT / halaman).read_bytes(), "text/html; charset=utf-8")
+        elif jalan in ("/kebijakan", "/syarat", "/privasi"):   # Terms of Service & Privacy Policy (public)
+            self.kirim((ROOT / "web/kebijakan.html").read_bytes(), "text/html; charset=utf-8", cache="no-cache")
         elif jalan == "/ending":   # preview of the season ending (owner only; grants nothing)
             akun = self.akun()
             lokal = self.client_address[0] in ("127.0.0.1", "::1") and not self.headers.get("Fly-Client-IP")
@@ -685,6 +740,20 @@ class Layanan(BaseHTTPRequestHandler):
             if not row:
                 return self.send_error(404)
             self.kirim(bytes(row[0]), row[1], cache="public, max-age=86400")
+        elif jalan == "/event":   # running sponsored events (public: in-game banner)
+            self.kirim_json({"items": event_aktif()})
+        elif jalan in ("/admin/event", "/admin/beri_gc"):
+            akun = self.akun()
+            if not is_admin(akun):
+                return self.kirim_json({"pesan": "Khusus akun admin."}, 403)
+            with sqlite3.connect(DB_PATH, timeout=10) as db:
+                if jalan == "/admin/event":
+                    out = EVENT.daftar_admin(db)
+                    out["sponsor"] = [{"id": r[0], "nama": r[1]} for r in db.execute("SELECT id, nama FROM sponsor WHERE selesai > ? ORDER BY nama", (time.time(),)).fetchall()]
+                else:
+                    out = {"items": [{"username": r[0] or "?", "gc": r[1], "catatan": r[2], "oleh": r[3], "waktu": r[4]} for r in db.execute(
+                        "SELECT a.username, d.gc, d.catatan, d.oleh, d.waktu FROM donasi_gc d LEFT JOIN akun a ON a.id=d.akun_id ORDER BY d.id DESC LIMIT 20").fetchall()]}
+            self.kirim_json(out)
         elif jalan == "/admin/blokir":   # blocked accounts (admin only)
             akun = self.akun()
             if not is_admin(akun):
@@ -760,7 +829,9 @@ class Layanan(BaseHTTPRequestHandler):
             f = (base / rel).resolve()
             tipe = INTRO_MIME.get(f.suffix.lower())
             if tipe and f.is_file() and base in f.parents:
-                if tipe.startswith("audio/"):
+                if tipe.startswith("video/"):   # OpenArt motion clips (immutable, Range for iOS Safari)
+                    self.kirim_media(f.read_bytes(), tipe, cache="public, max-age=604800")
+                elif tipe.startswith("audio/"):
                     self.kirim_media(f.read_bytes(), tipe)
                 else:
                     self.kirim(f.read_bytes(), tipe, cache="no-cache")
@@ -832,6 +903,30 @@ class Layanan(BaseHTTPRequestHandler):
                 if self.path == "/alun/batal":
                     return self.kirim_json(alun_batal(akun["id"], int(data.get("id", 0))))
                 return self.kirim_json({"pesan": "Permintaan tidak valid."}, 404)
+
+            if self.path == "/admin/beri_gc":
+                if not is_admin(akun):
+                    return self.kirim_json({"pesan": "Khusus akun admin."}, 403)
+                return self.kirim_json(admin_beri_gc(akun, data))
+
+            if self.path.startswith("/admin/event/"):   # sponsored bonus events (framework)
+                if not is_admin(akun):
+                    return self.kirim_json({"pesan": "Khusus akun admin."}, 403)
+                aksi_ev = self.path.rsplit("/", 1)[1]
+                with sqlite3.connect(DB_PATH, timeout=10) as db:
+                    db.execute("BEGIN IMMEDIATE")
+                    if aksi_ev == "buat":
+                        _, judul, selesai, sp = EVENT.buat(db, data)
+                        pesan = f"Event “{judul}” bersama {sp} dijadwalkan sampai {time.strftime('%d-%m-%Y', time.localtime(selesai))}."
+                    elif aksi_ev == "hentikan":
+                        pesan = f"Event “{EVENT.hentikan(db, int(data.get('id', 0)))}” dihentikan."
+                    elif aksi_ev == "hapus":
+                        pesan = f"Event “{EVENT.hapus(db, int(data.get('id', 0)))}” dihapus."
+                    else:
+                        return self.kirim_json({"pesan": "Permintaan tidak valid."}, 404)
+                    admin_catat(db, akun, pesan)
+                EVENT_CACHE["t"] = 0.0
+                return self.kirim_json({"ok": True, "pesan": pesan})
 
             if self.path in ("/admin/tutup_lapak", "/admin/blokir", "/admin/buka_blokir"):
                 if not is_admin(akun):
@@ -922,6 +1017,9 @@ def siapkan_db():
             "CREATE TABLE IF NOT EXISTS feedback(id INTEGER PRIMARY KEY AUTOINCREMENT, akun_id INTEGER NOT NULL, category TEXT NOT NULL, rating INTEGER NOT NULL, message TEXT NOT NULL, consent INTEGER NOT NULL, created_at REAL NOT NULL);"
         )
         db.executescript(SPONSOR.SKEMA)
+        db.executescript(EVENT.SKEMA)
+        db.execute("CREATE TABLE IF NOT EXISTS donasi_gc(id INTEGER PRIMARY KEY AUTOINCREMENT, akun_id INTEGER NOT NULL, gc INTEGER NOT NULL,"
+                   " catatan TEXT NOT NULL DEFAULT '', oleh TEXT NOT NULL, waktu REAL NOT NULL)")
         db.execute("CREATE TABLE IF NOT EXISTS blokir(akun_id INTEGER PRIMARY KEY, alasan TEXT NOT NULL DEFAULT '', oleh TEXT NOT NULL, waktu REAL NOT NULL)")
         if not db.execute("SELECT 1 FROM config_version LIMIT 1").fetchone():
             db.execute("INSERT INTO config_version(version, data, created_at) VALUES(1, ?, ?)", (json.dumps(DEFAULT_CONFIG), time.time()))

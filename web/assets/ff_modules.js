@@ -225,6 +225,68 @@
           <button type="button" class="${spon.yakin === x.id ? 'warn' : ''}" data-sphapus="${x.id}">${spon.yakin === x.id ? '⚠️ Yakin hapus? Ketuk lagi' : '🗑️ Hapus'}</button></div></div>`).join('')}</div>`
         : '<p class="sh-note">Belum ada sponsor.</p>'}`;
   }
+  // ---- Gaia Coin for donors (manual): the owner checks the donation in Mayar, then grants GC here
+  const don = { data: null };
+  async function loadDonasi() {
+    const r = await fetch('/admin/beri_gc', { credentials: 'same-origin' });
+    don.data = r.ok ? (await r.json()).items : [];
+    window.renderSheet && window.renderSheet();
+  }
+  function donasiAdmin() {
+    if (!don.data) { loadDonasi(); return ''; }
+    const inp = 'background:#0b1d14;border:1px solid #4d7a5c;border-radius:8px;padding:6px;width:100%;color:#fff';
+    return `<h4 class="sh-sub">🎁 Beri GC untuk Donatur</h4>
+      <p class="sh-note">Cek dulu donasi yang masuk di dasbor Mayar, lalu beri GC ke akun game donatur. GC donasi tidak memberi XP/lencana/Chosen dan akun keluar dari jalur Self-Made. Pemain langsung mendapat ucapan terima kasih di game.</p>
+      <div class="card-box"><input id="dgAkun" maxlength="254" placeholder="Nama pengguna atau email akun game donatur" style="${inp}">
+        <input id="dgGc" type="number" min="1" step="1000" placeholder="Jumlah GC" style="${inp}">
+        <input id="dgCat" maxlength="120" placeholder="Catatan, mis. ID transaksi Mayar (opsional)" style="${inp}">
+        <button type="button" class="act hint" id="dgKirim">🎁 Beri GC</button></div>
+      ${don.data.length ? `<div class="grid">${don.data.map(x => `<div class="card-box"><b>${esc(x.username)} · +${Number(x.gc).toLocaleString('id-ID')} GC</b><small>${x.catatan ? esc(x.catatan) + ' · ' : ''}oleh ${esc(x.oleh)} · ${tglPendek(x.waktu)}</small></div>`).join('')}</div>` : '<p class="sh-note">Belum ada pemberian GC donasi.</p>'}`;
+  }
+  // ---- Sponsored bonus events (framework)
+  const evt = { adm: null, pub: null, t: 0 };
+  async function loadEventAdmin() {
+    const r = await fetch('/admin/event', { credentials: 'same-origin' });
+    evt.adm = r.ok ? await r.json() : { items: [], jenis: {}, sponsor: [], maks_hari: 30 };
+    window.renderSheet && window.renderSheet();
+  }
+  async function loadEvent(paksa) {
+    if (!paksa && evt.pub && Date.now() - evt.t < 300000) return evt.pub;
+    evt.t = Date.now();
+    try { const r = await fetch('/event', { credentials: 'same-origin' }); evt.pub = r.ok ? (await r.json()).items : []; } catch (e) { evt.pub = evt.pub || []; }
+    window.renderSheet && window.renderSheet();
+    window.TN_EVENT_UPDATE && window.TN_EVENT_UPDATE(evt.pub);
+    return evt.pub;
+  }
+  function eventAdmin() {
+    if (!evt.adm) { loadEventAdmin(); return ''; }
+    const A = evt.adm, inp = 'background:#0b1d14;border:1px solid #4d7a5c;border-radius:8px;padding:6px;width:100%;color:#fff';
+    const warna = { aktif: '#5fbf6a', terjadwal: '#e0b040', berakhir: '#8a8f96' };
+    return `<h4 class="sh-sub">🎉 Event Bonus Bersponsor</h4>
+      <p class="sh-note">Event memakai nama &amp; logo Mitra Hijau dan memberi bonus ke semua pemain selama berlangsung (maks ${A.maks_hari} hari, tidak melewati masa tayang sponsor). Jenis bertanda "segera" belum bisa dipilih.</p>
+      ${A.sponsor.length ? `<div class="card-box">
+        <select id="evSp" style="${inp}">${A.sponsor.map(x => `<option value="${x.id}">${esc(x.nama)}</option>`).join('')}</select>
+        <input id="evJudul" maxlength="60" placeholder="Judul event, mis. Pekan Kompos Hijau" style="${inp}">
+        <input id="evDesk" maxlength="160" placeholder="Deskripsi singkat (opsional)" style="${inp}">
+        <select id="evJenis" style="${inp}">${Object.entries(A.jenis).map(([k, v]) => `<option value="${k}" ${v.siap ? '' : 'disabled'}>${esc(v.label)}</option>`).join('')}</select>
+        <div class="menu-row" style="margin:0"><input id="evNilai" type="number" min="1" max="25" value="10" title="Besar bonus (%)" style="${inp};flex:1">
+          <input id="evMulai" type="date" value="${new Date().toISOString().slice(0, 10)}" style="${inp};flex:1">
+          <input id="evHari" type="number" min="1" max="${A.maks_hari}" value="7" title="Durasi (hari)" style="${inp};flex:1"></div>
+        <small>Bonus (%) · tanggal mulai · durasi (hari)</small>
+        <button type="button" class="act hint" id="evBuat">🎉 Jadwalkan event</button></div>` : '<p class="sh-note">Tambahkan Mitra Hijau yang masih tayang dulu untuk membuat event.</p>'}
+      ${A.items.length ? `<div class="grid">${A.items.map(x => `<div class="card-box spon-card"><img src="${esc(x.logo)}" alt=""><b>${esc(x.judul)}</b>
+        <small>${esc(x.sponsor)} · <span style="color:${warna[x.status]}">● ${x.status}</span></small><small>${esc(x.label)}</small>
+        <small>${tglPendek(x.mulai)} – ${tglPendek(x.selesai)}</small>
+        <div class="menu-row" style="margin:0">${x.status !== 'berakhir' ? `<button type="button" data-evhenti="${x.id}">⏹️ Hentikan</button>` : ''}<button type="button" data-evhapus="${x.id}">🗑️ Hapus</button></div></div>`).join('')}</div>` : ''}`;
+  }
+  async function kirimAdmin(jalan, body, lalu) {
+    const st = document.getElementById('status');
+    const res = await fetch(jalan, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(body) });
+    const j = await res.json().catch(() => ({}));
+    if (st) st.textContent = j.pesan || (res.ok ? 'Tersimpan.' : 'Gagal.');
+    lalu && lalu(res.ok);
+    return res.ok;
+  }
   // blocked accounts (moderation): list + unblock; blocking itself is done from a player's profile or booth
   const blk = { data: null };
   async function loadBlokir() {
@@ -550,10 +612,12 @@
     if (mode === 'dukung') {
       const u = meta.support_urls || {};
       return `<div class="sh-head">${back}<h3>💚 Dukung TERRA GRANUMA</h3>${closeBtn}</div>
-        <p class="sh-note">Dukungan bersifat sukarela dan <b>tidak pernah</b> memberi keuntungan gameplay, GC, XP, atau status God/Chosen.</p>
+        <p class="sh-note">Dukungan bersifat sukarela. Donatur mendapat <b>Gaia Coin</b> sebagai ucapan terima kasih; donasi tidak memberi XP, lencana, atau status Gaia's Chosen. Saat ini GC tidak bernilai uang (lihat <a href="/kebijakan" target="_blank" rel="noopener">Syarat &amp; Privasi</a>).</p>
         <div class="grid">
-          <div class="card-box"><b>Apresiasi / Donasi</b><small>Tautan resmi pemilik belum diisi (aman, tanpa transaksi di dalam game).</small>
-            ${u.support_url ? `<a href="${esc(u.support_url)}" target="_blank" rel="noopener noreferrer"><button class="act">Buka Tautan Resmi</button></a>` : '<button class="act" disabled>Segera Hadir (tautan belum diatur)</button>'}</div>
+          <div class="card-box"><b>Apresiasi / Donasi</b><small>Pilih nominal; pembayaran lewat Mayar di luar game. Pakai <b>email yang sama dengan akun game</b>-mu agar GC terima kasih bisa dikirim (dikirim manual oleh admin).</small>
+            <div style="display:flex;flex-wrap:wrap;gap:6px">${(u.donasi || []).map(d => `<a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer"><button class="act">Rp ${Number(d.idr).toLocaleString('id-ID')}</button></a>`).join('')}
+            ${u.support_url ? `<a href="${esc(u.support_url)}" target="_blank" rel="noopener noreferrer"><button class="act">Nominal lain</button></a>` : ''}
+            ${!(u.donasi || []).length && !u.support_url ? '<button class="act" disabled>Segera Hadir (tautan belum diatur)</button>' : ''}</div></div>
           <div class="card-box"><b>Kemitraan &amp; Sponsor Edukasi</b><small>Label sponsor wajib jelas; sponsor tidak pernah memengaruhi fakta edukasi atau peringkat.</small>
             ${u.sponsor_contact_url ? `<a href="${esc(u.sponsor_contact_url)}" target="_blank" rel="noopener noreferrer"><button class="act">Hubungi Sponsor</button></a>` : '<button class="act" disabled>Segera Hadir (kontak belum diatur)</button>'}</div>
         </div>`;
@@ -561,15 +625,19 @@
 
     if (mode === 'sponsor') {
       if (!spon.pub) loadSponsor();
-      const L = spon.pub || [];
+      if (!evt.pub) loadEvent();
+      const L = spon.pub || [], EV = evt.pub || [];
       const kontak = (meta.support_urls || {}).sponsor_contact_url;
       return `<div class="sh-head">${back}<h3>🤝 Mitra Hijau Terra Granuma</h3>${closeBtn}</div>
-        <p class="sh-note">Perusahaan dan lembaga yang mendukung gerakan pengelolaan sampah di Terra Granuma. Dukungan mitra tidak memberi keuntungan apa pun di dalam permainan.</p>
+        <p class="sh-note">Perusahaan dan lembaga yang mendukung gerakan pengelolaan sampah di Terra Granuma.</p>
+        ${EV.length ? `<h4 class="sh-sub">🎉 Event bonus yang sedang berlangsung</h4><div class="grid">${EV.map(x => `<div class="card-box spon-card"><img src="${esc(x.logo)}" alt="Logo ${esc(x.sponsor)}"><b>${esc(x.judul)}</b>
+          <small>bersama <b>${esc(x.sponsor)}</b></small><small>🎁 ${esc(x.label)}</small>${x.deskripsi ? `<small>${esc(x.deskripsi)}</small>` : ''}<small>Berakhir ${tglPendek(x.selesai)}</small></div>`).join('')}</div>`
+          : '<p class="sh-note">Belum ada event bonus. Nantikan event dari para Mitra Hijau!</p>'}
         ${!spon.pub ? '<p class="sh-note">Memuat…</p>' : L.length ? `<div class="grid">${L.map(x => `<div class="card-box spon-card">
           <img src="${esc(x.logo)}" alt="Logo ${esc(x.nama)}" loading="lazy"><b>${esc(x.nama)}</b>${x.tagline ? `<small>${esc(x.tagline)}</small>` : ''}
           ${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="sponsored noopener noreferrer"><button type="button" class="act">🌐 Kunjungi</button></a>` : ''}</div>`).join('')}</div>`
-          : '<p class="sh-note">Belum ada Mitra Hijau. Slot terbatas untuk 100 perusahaan.</p>'}
-        <div class="card-box"><b>Ingin perusahaanmu tampil di sini?</b><small>Logo dan brand tampil di baliho Alun-alun, daftar Mitra Hijau, dan halaman depan selama masa kontrak. Slot terbatas: 100 perusahaan.</small>
+          : '<p class="sh-note">Belum ada Mitra Hijau. Slot terbatas.</p>'}
+        <div class="card-box"><b>Ingin perusahaanmu tampil di sini?</b><small>Brand tampil di baliho Alun-alun, daftar Mitra Hijau, halaman depan, dan event bonus bersponsor di dalam game selama masa kerja sama. Slot terbatas.</small>
           ${kontak ? `<a href="${esc(kontak)}" target="_blank" rel="noopener noreferrer"><button type="button" class="act">📩 Hubungi Kami</button></a>` : '<small>Hubungi tim Sampahku.com.</small>'}</div>`;
     }
 
@@ -594,6 +662,10 @@
             <small>1.000.000 uji utama · 100.000 stress test</small></div>
           <div class="card-box"><b>Pengali Harga Pasar</b><input id="admMult" type="number" step="0.05" value="${c.price_multiplier || 1}" style="background:#0b1d14;border:1px solid #4d7a5c;border-radius:8px;padding:6px">
             <small>Rentang sah 0.5 – 2.0</small></div>
+          <div class="card-box"><b>💚 Tautan donasi (Mayar)</b><input id="admDonasi" type="url" placeholder="https://…mayar.link/…" value="${esc(c.support_url || '')}" style="background:#0b1d14;border:1px solid #4d7a5c;border-radius:8px;padding:6px;color:#fff">
+            <small>Opsional: tombol "Nominal lain" di menu Dukung (4 tautan Rp10rb–100rb sudah bawaan). Wajib https://</small></div>
+          <div class="card-box"><b>🤝 Kontak calon sponsor</b><input id="admKontak" type="url" placeholder="https://wa.me/… atau formulir" value="${esc(c.sponsor_contact_url || '')}" style="background:#0b1d14;border:1px solid #4d7a5c;border-radius:8px;padding:6px;color:#fff">
+            <small>Tombol "Hubungi Kami" di panel Mitra Hijau</small></div>
         </div>
         <div class="menu-row">
           <button type="button" id="admSave">💾 Terbitkan Versi Config</button>
@@ -601,7 +673,9 @@
           <a href="/ending" target="_blank" rel="noopener"><button type="button">🎬 Pratinjau Ending</button></a>
           ${c.version > 1 ? `<button type="button" id="admRollback" data-ver="${c.version - 1}">↩️ Rollback ke v${c.version - 1}</button>` : ''}
         </div>
+        ${donasiAdmin()}
         ${sponsorAdmin()}
+        ${eventAdmin()}
         ${blokirAdmin()}
         ${kotakMasukan}
         ${d && d.audit ? `<h4 class="sh-sub">Audit Log Terbaru</h4>${d.audit.slice(0, 5).map(a => `<small style="display:block;color:var(--muted)">v${a.version} · ${esc(a.actor)} — ${esc(a.reason)}</small>`).join('')}` : ''}`;
@@ -663,6 +737,20 @@
       loadAdminFeedback(); return;
     }
     if (b.dataset.card && window.TN_STATE) { exportCardPNG(window.TN_STATE, b.dataset.card); return; }
+    if (b.id === 'dgKirim') {
+      const gc = Math.round(Number(document.getElementById('dgGc').value));
+      kirimAdmin('/admin/beri_gc', { akun: document.getElementById('dgAkun').value.trim(), gc, catatan: document.getElementById('dgCat').value }, ok => { if (ok) { document.getElementById('dgAkun').value = ''; document.getElementById('dgGc').value = ''; document.getElementById('dgCat').value = ''; } loadDonasi(); });
+      return;
+    }
+    if (b.id === 'evBuat') {
+      const tgl = document.getElementById('evMulai').value;
+      kirimAdmin('/admin/event/buat', { sponsor_id: Number(document.getElementById('evSp').value), judul: document.getElementById('evJudul').value, deskripsi: document.getElementById('evDesk').value,
+        jenis: document.getElementById('evJenis').value, nilai: Number(document.getElementById('evNilai').value), hari: Number(document.getElementById('evHari').value),
+        mulai: tgl ? new Date(tgl + 'T00:00:00').getTime() / 1000 : null }, () => { loadEventAdmin(); loadEvent(true); });
+      return;
+    }
+    if (b.dataset.evhenti) { kirimAdmin('/admin/event/hentikan', { id: Number(b.dataset.evhenti) }, () => { loadEventAdmin(); loadEvent(true); }); return; }
+    if (b.dataset.evhapus) { kirimAdmin('/admin/event/hapus', { id: Number(b.dataset.evhapus) }, () => { loadEventAdmin(); loadEvent(true); }); return; }
     if (b.dataset.bukablokir) {
       const res = await fetch('/admin/buka_blokir', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ id: Number(b.dataset.bukablokir) }) });
       const j = await res.json().catch(() => ({}));
@@ -691,7 +779,8 @@
     if (b.id === 'admSave') {
       const res = await fetch('/admin/config', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ updates: { starter_gc: Number(document.getElementById('admStarter').value), price_multiplier: Number(document.getElementById('admMult').value) }, reason: 'editor lokal' })
+        body: JSON.stringify({ updates: { starter_gc: Number(document.getElementById('admStarter').value), price_multiplier: Number(document.getElementById('admMult').value),
+          support_url: document.getElementById('admDonasi').value.trim(), sponsor_contact_url: document.getElementById('admKontak').value.trim() }, reason: 'editor admin' })
       });
       const d = await res.json();
       if (document.getElementById('status')) document.getElementById('status').textContent = d.pesan || 'Tersimpan.';
@@ -721,5 +810,5 @@
     }
   });
 
-  window.TN_FF = { esc, fmtGC, fmtKg, radio, bgm, renderFFSheet, loadCatalog, loadLeaderboard, loadAdmin, loadFeedback, exportCardPNG, loadSponsor, sponsor: spon };
+  window.TN_FF = { esc, fmtGC, fmtKg, radio, bgm, renderFFSheet, loadCatalog, loadLeaderboard, loadAdmin, loadFeedback, exportCardPNG, loadSponsor, sponsor: spon, loadEvent, event: evt };
 })();

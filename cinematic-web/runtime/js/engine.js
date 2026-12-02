@@ -83,7 +83,9 @@ export function drawPhotoCamera(ctx, img, t, dur, cam = {}) {
   const dx = lerp(cam.x0 ?? 0, cam.x1 ?? 0, e);
   const dy = lerp(cam.y0 ?? 0, cam.y1 ?? 0, e);
 
-  const filtered = bakedImage(img, cam.filter);
+  // a panel with a ready motion clip (img.vid, see player.js) is drawn live; only blurred backdrops stay baked stills
+  const live = img.vid && img.vid.readyState >= 2 && !/blur/.test(cam.filter || '');
+  const filtered = live ? img : bakedImage(img, cam.filter);
   const imgRatio = (img.naturalWidth || img.width) / (img.naturalHeight || img.height);
   const cvRatio = W / H;
   let dw, dh;

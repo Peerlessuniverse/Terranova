@@ -637,6 +637,14 @@ SANDBOX_TOPUP_PACKAGES = [
 # Earned GC Milestones (separate from starter & topup!)
 EARNED_MILESTONES = [1_000_000, 10_000_000, 100_000_000, 1_000_000_000, 10_000_000_000]
 
+# Official donation links (Mayar payment links, fixed amounts; the Mayar API has no pay-what-you-want option).
+DONASI_MAYAR = [
+    {"idr": 10_000, "url": "https://sampahku.myr.id/pl/Donasi-Terra-Nova-Granuma-Rp10.000/"},
+    {"idr": 25_000, "url": "https://sampahku.myr.id/pl/Donasi-Terra-Nova-Granuma-Rp25.000/"},
+    {"idr": 50_000, "url": "https://sampahku.myr.id/pl/Donasi-Terra-Nova-Granuma-Rp50.000/"},
+    {"idr": 100_000, "url": "https://sampahku.myr.id/pl/Donasi-Terra-Nova-Granuma-Rp100.000/"},
+]
+
 # Default runtime config (editable via local Admin Config with audit & rollback)
 DEFAULT_CONFIG = {
     "version": 1,
@@ -2438,6 +2446,9 @@ def aksi(s, payload, kini, cfg=None):
             raw_bonus = (harga * s["rare_boost"]["pct"]) // 100
             bonus_gc = min(raw_bonus, max(0, cfg["rare_boost_daily_cap_gc"] - s["rare_boost_today_gc"]))
             s["rare_boost_today_gc"] += bonus_gc
+        ev_pct = int(((cfg or {}).get("event_bonus") or {}).get("harga_jual", 0))   # sponsored event (Mitra Hijau)
+        event_gc = harga * ev_pct // 100
+        bonus_gc += event_gc
         s[kunci] -= min_g
         s["terjual_g"] += min_g
         tot = harga + bonus_gc
@@ -2450,7 +2461,7 @@ def aksi(s, payload, kini, cfg=None):
         catat_jual_produksi(s)
         s["pernah_jual"] = True
         update_wealth_and_milestones(s, kini)
-        return f"Penjualan {min_g} g {barang} berhasil (+{harga:,} GC" + (f" + {bonus_gc:,} GC bonus" if bonus_gc else "") + ")."
+        return f"Penjualan {min_g} g {barang} berhasil (+{harga:,} GC" + (f" + {bonus_gc:,} GC bonus" if bonus_gc else "") + ")." + (f" 🎉 Bonus event Mitra Hijau +{ev_pct}%." if event_gc else "")
 
     # ---- Claim GT01-09 & PR01-10 (one-time idempotent)
     if nama == "klaim_gt":
@@ -2610,6 +2621,7 @@ def ringkasan_ekstra(s, kini, cfg=None):
 
         "support_urls": {
             "support_url": cfg.get("support_url"),
+            "donasi": DONASI_MAYAR,
             "sponsor_contact_url": cfg.get("sponsor_contact_url"),
             "soundtrack_url": cfg.get("soundtrack_url"),
         },

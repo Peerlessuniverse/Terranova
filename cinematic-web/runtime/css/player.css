@@ -50,7 +50,8 @@ button { font: inherit; color: inherit; }
 /* ---------------- captions (HTML, accessible) ---------------- */
 .captions {
   position: absolute; left: 50%; transform: translateX(-50%);
-  bottom: calc(max(0px, (100dvh - min(100vw, 100dvh * 16 / 9) * 9 / 16) / 2) + 4.2%);
+  /* sits above the control bar (≈64px incl. margin) so the player controls never cover the subtitles */
+  bottom: calc(max(0px, (100dvh - min(100vw, 100dvh * 16 / 9) * 9 / 16) / 2) + max(4.2%, 78px + env(safe-area-inset-bottom)));
   width: min(92vw, 1100px); text-align: center; pointer-events: none; z-index: 3;
 }
 .cap {
@@ -62,11 +63,15 @@ button { font: inherit; color: inherit; }
   opacity: 0; transition: opacity 0.22s ease;
 }
 .cap.on { opacity: 1; }
+.cap-line + .cap-line { margin-top: 0.3em; }
+.cap-sub .cap { font-family: var(--sans, system-ui, sans-serif); font-size: clamp(12px, 1.5vw, 22px); color: #d9e6e2; font-style: italic; }
+.cap-sub .cap.gaia { color: #f3e7c4; }
 .cap.gaia { font-style: italic; color: #fdf5df; text-shadow: 0 0 12px rgba(217, 175, 82, 0.5), 0 1px 4px #000; }
 @media (orientation: portrait) {
   .stage { justify-content: center; gap: 18px; }
   .captions { position: static; transform: none; width: min(94vw, 640px); min-height: 5.5em; }
   .cap { font-size: clamp(15px, 4.3vw, 22px); }
+  .cap-sub .cap { font-size: clamp(13px, 3.6vw, 18px); }
 }
 
 /* ---------------- start screen ---------------- */
