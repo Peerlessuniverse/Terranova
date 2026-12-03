@@ -14,6 +14,7 @@ html,body{margin:0;height:100%;background:#000;color:var(--ink);font-family:Lora
 #panggung{position:fixed;inset:0;overflow:hidden;background:#000}
 .lapis{position:absolute;inset:-4%;background-size:cover;background-position:center;opacity:0;transition:opacity 1.8s ease}
 .lapis.on{opacity:1}
+video.lapis{inset:0;width:100%;height:100%;object-fit:cover}
 .lapis.kb1{animation:kb1 14s ease-out forwards}.lapis.kb2{animation:kb2 14s ease-out forwards}.lapis.kb3{animation:kb3 14s ease-out forwards}
 @keyframes kb1{from{transform:scale(1.02)}to{transform:scale(1.12)}}
 @keyframes kb2{from{transform:scale(1.12) translateX(-2%)}to{transform:scale(1.04) translateX(1.5%)}}
@@ -30,19 +31,15 @@ html,body{margin:0;height:100%;background:#000;color:var(--ink);font-family:Lora
 .kecil{font-family:Cinzel,serif;letter-spacing:.35em;font-size:clamp(12px,1.3vw,16px);color:var(--gold)}
 .besar{font-family:Cinzel,serif;font-size:clamp(34px,6.5vw,92px);letter-spacing:.08em;margin:.15em 0;background:linear-gradient(#fff4cf,#e5be5c 55%,#9e7423);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 14px rgba(240,207,122,.35))}
 .zwm{font-family:Cinzel,serif;font-size:clamp(46px,9vw,130px);color:#bff3a8;text-shadow:0 0 30px rgba(140,230,120,.6)}
-#akhir{position:fixed;inset:0;display:none;place-items:center;background:radial-gradient(ellipse at center,rgba(10,30,18,.55),rgba(0,0,0,.9));padding:16px;overflow:auto}
-#akhir.on{display:grid;animation:muncul 2s ease}
-@keyframes muncul{from{opacity:0}to{opacity:1}}
-.kartu{max-width:720px;width:100%;text-align:center;padding:28px clamp(16px,4vw,40px) 24px;border-radius:22px;background:rgba(8,24,15,.78);border:1px solid rgba(240,207,122,.45);box-shadow:0 0 60px rgba(240,207,122,.15)}
-.segel{width:132px;height:132px;margin:0 auto 6px;display:block;filter:drop-shadow(0 0 18px rgba(240,207,122,.5))}
-.gelar{font-family:Cinzel,serif;font-size:clamp(30px,5vw,54px);margin:4px 0 0;background:linear-gradient(#fff4cf,#e5be5c 55%,#b8862f);-webkit-background-clip:text;background-clip:text;color:transparent}
-.sub{color:#cfe8c8;margin:2px 0 14px;font-style:italic}
-.nama{font-family:Cinzel,serif;font-size:clamp(20px,3vw,30px);color:#fff;margin:6px 0 2px}
-.stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:16px 0}
-.stat div{padding:10px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)}
-.stat b{display:block;font-size:20px;color:var(--gold)}.stat small{opacity:.85}
-.chosen{margin:12px auto 0;padding:10px 14px;border-radius:12px;border:1px dashed rgba(240,207,122,.55);color:#f3e2b0;font-size:15px}
 .tombol{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+#penutup{position:fixed;inset:0;display:none;place-items:center;text-align:center;padding:0 6vw;pointer-events:none}
+#penutup.on{display:grid}
+#penutup .baris{opacity:0;transform:translateY(10px);transition:opacity 1.6s ease,transform 1.6s ease}
+#penutup .baris.on{opacity:1;transform:none}
+#penutup .nama{font-family:Cinzel,serif;font-size:clamp(18px,2.6vw,28px);color:#fff;margin:.2em 0 .1em;text-shadow:0 2px 12px #000}
+#penutup .kutip{max-width:860px;margin:.8em auto 0;font-style:italic;font-size:clamp(16px,2.1vw,26px);line-height:1.45;color:#e9f7d8;text-shadow:0 2px 12px #000,0 0 3px #000}
+#penutup .tombol{pointer-events:auto}
+#penutup .tombol button,#penutup .tombol .btn{font-size:13px;padding:8px 14px;opacity:.9}
 button,.btn{font:600 15px Lora,Georgia,serif;padding:11px 20px;border-radius:12px;border:1px solid var(--gold2);background:linear-gradient(#e7c56a,#b8862f);color:#1c2418;cursor:pointer;text-decoration:none}
 button.alt,.btn.alt{background:rgba(255,255,255,.08);color:#fff;border-color:rgba(255,255,255,.35)}
 #mulai{position:fixed;inset:0;display:grid;place-items:center;text-align:center;background:radial-gradient(ellipse at center,#0d2a1a,#000);padding:16px}
@@ -72,73 +69,79 @@ button.alt,.btn.alt{background:rgba(255,255,255,.08);color:#fff;border-color:rgb
   </div>
 </div>
 
-<div id="akhir">
-  <div class="kartu">
-    <svg class="segel" viewBox="0 0 120 120" aria-hidden="true">
-      <defs><linearGradient id="emas" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4cf"/><stop offset=".55" stop-color="#e5be5c"/><stop offset="1" stop-color="#9e7423"/></linearGradient></defs>
-      <circle cx="60" cy="60" r="56" fill="#0f2a1a" stroke="url(#emas)" stroke-width="4"/>
-      <circle cx="60" cy="60" r="46" fill="none" stroke="url(#emas)" stroke-width="1.5" stroke-dasharray="3 4"/>
-      <circle cx="60" cy="64" r="22" fill="#2f7fc4"/><path d="M45 58c6-6 12-2 16-6 4 4 9 1 13 6-3 6-9 4-12 9-5-3-11 0-17-9z" fill="#5aa04a"/><path d="M50 76c5-3 9 0 14-3 3 2 6 1 8 3-6 5-15 5-22 0z" fill="#5aa04a"/>
-      <path d="M60 42c-2-10 4-18 14-20-1 10-6 17-14 20z" fill="#7bd84f"/><path d="M60 42c2-9-3-16-11-18 0 9 4 15 11 18z" fill="#5aa04a"/>
-    </svg>
-    <div class="kecil">MUSIM 1 · HALL OF ETERNITY</div>
-    <div class="gelar">Penjaga Gaia</div>
-    <div class="sub">Pelindung Bumi Baru</div>
-    <div class="nama" id="nmPemain">Penjaga Bumi</div>
-    <div id="nmKota" style="opacity:.85"></div>
-    <div class="stat">
-      <div><b id="stPulih">0</b><small>kg sampah dipulihkan</small></div>
-      <div><b id="stListrik">0</b><small>kWh listrik dari sampah</small></div>
-      <div><b id="stHari">0</b><small>hari kerja bersih</small></div>
-      <div><b id="stKarma">0%</b><small>Karma Bumi</small></div>
-    </div>
-    <div class="chosen">🌿 <b>Gaia's Chosen · Jalan Kecukupan</b><br><small>Segel kosmetik untuk penjaga yang mencapai God tanpa pabrik besar dan tanpa mengejar kekayaan.</small></div>
-    <p style="margin:14px 0 0;opacity:.85;font-style:italic">“Bumi Baru telah lahir. Ketika musim berganti, aku akan memanggilmu lagi.” — Gaia</p>
-    <div class="tombol"><button id="btnUlang" type="button">↺ Putar ulang</button><a class="btn alt" href="/">Kembali ke game</a></div>
-    <p style="margin:14px 0 0;font-size:12px;opacity:.6">Pratinjau untuk pemilik game. Upacara sungguhan belum aktif dan tidak ada gelar yang tersimpan di akun.</p>
+<div id="penutup">
+  <div>
+    <div class="baris kecil">MUSIM 1 · HALL OF ETERNITY</div>
+    <div class="baris besar">Penjaga Gaia</div>
+    <div class="baris nama" id="nmPemain">Penjaga Bumi</div>
+    <p class="baris kutip">“Bumi Baru telah lahir. Ketika musim berganti, aku akan memanggilmu lagi.” — Gaia</p>
+    <div class="baris tombol"><button id="btnUlang" type="button">↺ Putar ulang</button><a class="btn alt" href="/">Kembali ke game</a></div>
   </div>
 </div>
 
 <script>
 const $ = id => document.getElementById(id);
 const IMG = n => `/assets/ending/${n}.webp?v=1`;
-let P = { nama: 'Penjaga Bumi', kota: '', pulih: 0, kwh: 0, hari: 0, karma: 0 };
+const VID = n => `/assets/ending/${n}.mp4?v=2`;   // klip gerak OpenArt (Kling 3.0); gambar = poster & cadangan
+const GERAK = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+let P = { nama: 'Penjaga Bumi', kota: '' };
 fetch('/state', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(d => {
   if (!d) return;
-  const s = d.state || {}, g = (d.meta || {}).gsg || {};
-  P = { nama: s.nama || P.nama, kota: s.kota || '', pulih: g.pulih_kg || 0, kwh: g.waste_kwh || 0, hari: g.clean_days || 0, karma: s.karma || 0 };
+  const s = d.state || {};
+  P = { nama: s.nama || P.nama, kota: s.kota || '' };
 }).catch(() => { });
 ['e1_bumi_pulih', 'e2_kota_pulih', 'e3_upacara', 'e4_pohon_abadi'].forEach(n => { const i = new Image(); i.src = IMG(n); });
 
 // ---- timeline: [start s, action]
 const NAMA = () => P.nama;
+// Setiap adegan 15 dtk: klip 14 dtk (distabilkan + slow-motion interpolasi 30 fps) + suara Gaia (Serena, eleven_v3 + gema).
+// `t2` = detik baris kedua mulai diucapkan, supaya teks muncul bersamaan dengan suara.
 const ADEGAN = [
   { t: 0, tengah: '<div class="kecil">AKHIR MUSIM 1</div><div class="besar">Bumi Global</div><div class="zwm" id="zwm">ZWM 0%</div>', zwm: true },
-  { t: 8, img: 'e1_bumi_pulih', kb: 'kb1', teks: ['Untuk pertama kalinya setelah sekian lama, Bumi bernapas lega.', 'Sungai jernih, udara bersih, dan tidak ada sampah yang hilang begitu saja.'] },
-  { t: 20, img: 'e2_kota_pulih', kb: 'kb2', teks: ['Kota-kota yang dulu tenggelam dalam sampah kini hidup kembali.', 'Setiap gram yang kamu pilah, olah, dan pulihkan menjadi bagian dari kebangkitan ini.'] },
-  { t: 32, img: 'e3_upacara', kb: 'kb3', teks: [() => `“${NAMA()}, kamu mendengar panggilanku ketika banyak orang menutup telinga.”`, '“Hari ini aku memberkatimu sebagai Penjaga Gaia, pelindung Bumi Baru.”'], gaia: true },
-  { t: 45, img: 'e4_pohon_abadi', kb: 'kb1', teks: ['Namamu terukir di Pohon Keabadian, Hall of Eternity, untuk selamanya.', '“Kamu memilih jalan kecukupan, bukan kerakusan. Itulah yang Bumi butuhkan.”'] },
-  { t: 58, akhir: true },
+  { t: 8, img: 'e1_bumi_pulih', kb: 'kb1', vo: 'g1', t2: 5.8, teks: ['“Untuk pertama kalinya setelah sekian lama, aku bisa bernapas lega.”', '“Sungai-sungaiku jernih, udaraku bersih, dan tak ada lagi sampah yang hilang begitu saja.”'] },
+  { t: 23, img: 'e2_kota_pulih', kb: 'kb2', vo: 'g2', t2: 5.2, teks: ['“Kota-kota yang dulu tenggelam dalam sampah kini hidup kembali.”', '“Setiap gram yang kamu pilah, olah, dan pulihkan menjadi bagian dari kebangkitan ini.”'] },
+  { t: 38, img: 'e3_upacara', kb: 'kb3', vo: 'g3', t2: 5.6, teks: [() => `“${NAMA()}, kamu mendengar panggilanku ketika banyak orang menutup telinga.”`, '“Hari ini aku memberkatimu sebagai Penjaga Gaia, pelindung Bumi Baru.”'] },
+  { t: 53, img: 'e4_pohon_abadi', kb: 'kb1', vo: 'g4', t2: 6.1, teks: ['“Namamu terukir di Pohon Keabadian, untuk selamanya.”', '“Kamu memilih jalan kecukupan, bukan kerakusan. Itulah yang Bumi butuhkan.”'] },
+  { t: 68, akhir: true },
 ];
+const VO = n => `/assets/ending/vo/${n}.m4a?v=1`;
+const suara = {};   // dimuat saat tombol putar ditekan (gestur pengguna, aman untuk iOS)
+let voAktif = null;
+function siapkanSuara() { ['g1', 'g2', 'g3', 'g4', 'g5'].forEach(n => { if (!suara[n]) { suara[n] = new Audio(VO(n)); suara[n].preload = 'auto'; } }); }
+function bicara(n) {
+  diam(); const a = suara[n]; if (!a) return;
+  voAktif = a; a.currentTime = 0; a.volume = 1; a.play().catch(() => { });
+  if (musik) musik.volume = 0.18;   // musik turun saat Gaia bicara
+  a.onended = () => { if (voAktif === a) { voAktif = null; if (musik) musik.volume = 0.45; } };
+}
+function diam() { if (voAktif) { voAktif.pause(); voAktif = null; } }
 let timer = [], partOn = false, musik = null;
 function jadwal(dt, f) { timer.push(setTimeout(f, dt * 1000)); }
-function bersih() { timer.forEach(clearTimeout); timer = []; $('panggung').innerHTML = ''; $('teks').innerHTML = ''; $('tengah').innerHTML = ''; $('akhir').classList.remove('on'); }
+function bersih() { diam(); timer.forEach(clearTimeout); timer = []; $('panggung').innerHTML = ''; $('teks').innerHTML = ''; $('tengah').innerHTML = ''; const pn = $('penutup'); pn.classList.remove('on'); pn.querySelectorAll('.baris').forEach(x => x.classList.remove('on')); }
+function lapisGambar(n, kb) { const d = document.createElement('div'); d.className = 'lapis ' + kb; d.style.backgroundImage = `url(${IMG(n)})`; return d; }
 function gambar(n, kb) {
-  const d = document.createElement('div'); d.className = 'lapis ' + kb; d.style.backgroundImage = `url(${IMG(n)})`;
+  let d;
+  if (GERAK) {   // video diputar sekali, frame terakhir tetap tampil sambil zoom pelan (kb) sampai adegan berganti
+    d = document.createElement('video'); d.className = 'lapis';   // tanpa zoom CSS: zoom + frame video = efek tremor
+    Object.assign(d, { muted: true, playsInline: true, preload: 'auto', poster: IMG(n), src: VID(n) });
+    d.setAttribute('playsinline', ''); d.setAttribute('muted', '');
+    d.addEventListener('error', () => { if (d.isConnected) d.replaceWith(Object.assign(lapisGambar(n, kb), { className: 'lapis on ' + kb })); });
+    d.play().catch(() => { });
+  } else d = lapisGambar(n, kb);
   $('panggung').appendChild(d); requestAnimationFrame(() => requestAnimationFrame(() => d.classList.add('on')));
   const lama = [...$('panggung').children].slice(0, -1); setTimeout(() => lama.forEach(x => x.remove()), 2000);
 }
-function tulis(baris, gaia) {
+function tulis(baris, t2) {
   $('teks').innerHTML = '';
-  baris.forEach((b, i) => { const p = document.createElement('p'); if (gaia) p.className = 'gaia'; p.textContent = typeof b === 'function' ? b() : b; $('teks').appendChild(p);
-    jadwal(0.6 + i * 3.2, () => p.classList.add('on')); });
-  jadwal(10.5, () => $('teks').querySelectorAll('p').forEach(p => p.classList.remove('on')));
+  baris.forEach((b, i) => { const p = document.createElement('p'); p.className = 'gaia'; p.textContent = typeof b === 'function' ? b() : b; $('teks').appendChild(p);
+    jadwal(i ? t2 : 0.3, () => p.classList.add('on')); });
+  jadwal(13.6, () => $('teks').querySelectorAll('p').forEach(p => p.classList.remove('on')));
 }
 function main() {
-  bersih(); $('mulai').hidden = true; $('lewati').hidden = false; partOn = true;
+  bersih(); siapkanSuara(); $('mulai').hidden = true; $('lewati').hidden = false; partOn = true;
   musik = musik || Object.assign(new Audio('/assets/musik/latar_return_to_the_grove.m4a'), { loop: true, volume: 0 });
   musik.currentTime = 0; musik.play().catch(() => { });
-  const naik = setInterval(() => { musik.volume = Math.min(0.55, musik.volume + 0.02); if (musik.volume >= 0.55) clearInterval(naik); }, 120);
+  const naik = setInterval(() => { if (voAktif) return clearInterval(naik); musik.volume = Math.min(0.45, musik.volume + 0.02); if (musik.volume >= 0.45) clearInterval(naik); }, 120);
   ADEGAN.forEach(a => jadwal(a.t, () => {
     if (a.tengah) {
       $('tengah').innerHTML = `<div class="blok">${a.tengah}</div>`;
@@ -147,17 +150,20 @@ function main() {
       jadwal(6.5, () => { const b = $('tengah').firstChild; if (b) b.classList.remove('on'); });
     }
     if (a.img) gambar(a.img, a.kb);
-    if (a.teks) tulis(a.teks, a.gaia);
+    if (a.teks) tulis(a.teks, a.t2);
+    if (a.vo) bicara(a.vo);
     if (a.akhir) selesai();
   }));
 }
-function selesai() {
-  bersih(); $('lewati').hidden = true;
-  gambar('e4_pohon_abadi', 'kb1');
-  $('nmPemain').textContent = P.nama; $('nmKota').textContent = P.kota ? `Penjaga dari ${P.kota}` : '';
-  const f = n => Number(n).toLocaleString('id-ID', { maximumFractionDigits: 1 });
-  $('stPulih').textContent = f(P.pulih); $('stListrik').textContent = f(P.kwh); $('stHari').textContent = f(P.hari); $('stKarma').textContent = f(P.karma) + '%';
-  $('akhir').classList.add('on');
+function selesai() {   // penutup: klip Pohon Keabadian tetap berjalan + teks penutup, tanpa kartu
+  const v = $('panggung').querySelector('video.lapis, div.lapis');
+  const lanjut = v && (v.currentSrc || v.src || v.style.backgroundImage || '').includes('e4_pohon_abadi');
+  diam(); timer.forEach(clearTimeout); timer = []; $('teks').innerHTML = ''; $('tengah').innerHTML = ''; $('lewati').hidden = true;
+  if (!lanjut) { $('panggung').innerHTML = ''; gambar('e4_pohon_abadi', 'kb1'); }
+  $('nmPemain').textContent = P.kota ? `${P.nama} · Penjaga dari ${P.kota}` : P.nama;
+  const pn = $('penutup'); pn.classList.add('on');
+  pn.querySelectorAll('.baris').forEach((x, i) => jadwal(0.4 + i * 1.3, () => x.classList.add('on')));
+  siapkanSuara(); jadwal(2.2, () => bicara('g5'));   // Gaia mengucapkan salam penutup
 }
 $('btnMulai').onclick = main;
 $('btnUlang').onclick = main;

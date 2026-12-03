@@ -1,9 +1,9 @@
 {
-  "passed": 121,
+  "passed": 122,
   "failed": 0,
-  "total": 121,
-  "p95_ms": 30.89,
-  "snapshot_bytes": 20123,
+  "total": 122,
+  "p95_ms": 21.94,
+  "snapshot_bytes": 20132,
   "results": [
     {
       "ff": "FF01",
@@ -99,7 +99,7 @@
       "ff": "FF04",
       "status": "PASS",
       "name": "River floating trash spawns & conserves missed mass (downstream pile, overflow to backlog)",
-      "detail": "saw_spawn=True, hilir=3680g, backlog=0g"
+      "detail": "saw_spawn=True, hilir=1920g, backlog=0g"
     },
     {
       "ff": "FF04",
@@ -596,7 +596,7 @@
     {
       "ff": "FF24",
       "status": "PASS",
-      "name": "Perf: API p95=30.9ms (<=500ms), shell_gz=110.2KB (<=250KB), snapshot=19.7KB (<=20KB)",
+      "name": "Perf: API p95=21.9ms (<=500ms), shell_gz=110.2KB (<=250KB), snapshot=19.7KB (<=20KB)",
       "detail": ""
     },
     {
@@ -651,6 +651,12 @@
       "ff": "FF31",
       "status": "PASS",
       "name": "Streaming Range 206 media from disk returns exact 1024 bytes",
+      "detail": ""
+    },
+    {
+      "ff": "FF31",
+      "status": "PASS",
+      "name": "Ending motion clip streams as video/mp4 with Range 206",
       "detail": ""
     },
     {

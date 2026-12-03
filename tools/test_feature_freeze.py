@@ -734,6 +734,10 @@ def main():
             cr_rng = resp_rng.headers.get("Content-Range", "")
         check("FF31", "Streaming Range 206 media from disk returns exact 1024 bytes",
               st_rng == 206 and len(raw_rng) == 1024 and cr_rng.startswith("bytes 0-1023/"))
+        rq_ev = urllib.request.Request(base + "/assets/ending/e1_bumi_pulih.mp4", headers={"Range": "bytes=0-511"})
+        with opener.open(rq_ev, timeout=5) as resp_ev:
+            ok_ev = resp_ev.status == 206 and resp_ev.headers.get("Content-Type") == "video/mp4" and len(resp_ev.read()) == 512
+        check("FF31", "Ending motion clip streams as video/mp4 with Range 206", ok_ev)
 
         # 3. Fly-Client-IP isolates login rate limit per client IP (not shared proxy IP)
         server.GAGAL_LOGIN.clear()

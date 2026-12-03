@@ -898,10 +898,10 @@ class Layanan(BaseHTTPRequestHandler):
                 ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp",
                 ".wav": "audio/wav", ".txt": "text/plain", ".json": "application/json",
                 ".svg": "image/svg+xml", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
-                ".m4a": "audio/mp4",
+                ".m4a": "audio/mp4", ".mp4": "video/mp4",
             }.get(f.suffix.lower())
             if tipe and f.is_file() and (ROOT / "web" / "assets") in f.parents:
-                if tipe == "audio/mp4":   # songs: Range streaming from disk (low RAM on 256 MB Fly VM)
+                if tipe in ("audio/mp4", "video/mp4"):   # songs & ending clips: Range streaming from disk (low RAM on 256 MB Fly VM)
                     self.kirim_media_file(f, tipe, cache="public, max-age=86400")
                 else:
                     self.kirim(f.read_bytes(), tipe, cache="public, max-age=3600")
