@@ -679,6 +679,21 @@ addEventListener('message', async e => {
 
 /* ---- a signed-in player who has not accepted yet (e.g. reloaded during the film) sees the cinematic again ---- */
 fetch('/akun', { credentials: 'same-origin' }).then(r => r.json()).then(a => {
+  if (a.google_enabled) {
+    document.querySelectorAll('.google').forEach(btn => {
+      btn.disabled = false;
+      btn.removeAttribute('aria-disabled');
+      btn.style.cursor = 'pointer';
+      const sm = btn.querySelector('small'); if (sm) sm.remove();
+      btn.onclick = () => { location.href = '/auth/google'; };
+    });
+  }
+  const errParam = new URLSearchParams(location.search).get('auth_err');
+  if (errParam) {
+    bukaAuth('login');
+    $('lMsg').textContent = errParam;
+    history.replaceState(null, '', location.pathname);
+  }
   if (a.masuk && !a.diterima) { username = a.username; showSetup(); }
   else if (a.masuk && a.diterima) location.href = '/';
 }).catch(() => {});

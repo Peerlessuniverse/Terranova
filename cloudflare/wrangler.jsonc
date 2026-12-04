@@ -1,0 +1,60 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "terranova-granuma",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-29",
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "not_found_handling": "none",
+    "run_worker_first": [
+      "/assets/ending/*",
+      "/assets/musik/*",
+      "/intro/video/*",
+      "/intro/audio/*",
+      "/",
+      "/ending",
+      "/kebijakan",
+      "/syarat",
+      "/privasi",
+      "/intro",
+      "/akun",
+      "/state",
+      "/aksi",
+      "/meta-statis",
+      "/catalog",
+      "/leaderboard",
+      "/market/*",
+      "/daftar",
+      "/masuk",
+      "/keluar",
+      "/auth/*",
+      "/alun/*",
+      "/sponsor",
+      "/sponsor/*",
+      "/event",
+      "/feedback",
+      "/admin/*"
+    ]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "terranova-db",
+      "database_id": "1fadf576-c91c-41d3-9da2-976392c60621",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    "TN_DAFTAR_LIMIT": "10",
+    "TN_FEEDBACK_LIMIT": "10",
+    "TN_ADMIN_USERS": "moh.tetuko,Dewa_Penguji"
+  }
+}
