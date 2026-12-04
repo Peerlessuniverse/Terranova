@@ -2,6 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "terranova-granuma",
   "main": "src/index.ts",
+  "account_id": "6b91c098fbec64851c05a983d789b337",
   "compatibility_date": "2026-11-29",
   "observability": {
     "enabled": true,

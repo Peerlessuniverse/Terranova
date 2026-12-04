@@ -1,0 +1,61 @@
+# Deploy TERRA NOVA ke Cloudflare Workers (terranova-granuma) setiap push ke main, atau manual dari tab Actions.
+# Butuh repo secret CLOUDFLARE_API_TOKEN (template "Edit Cloudflare Workers") di
+# Settings > Secrets and variables > Actions. Account ID ada di cloudflare/wrangler.jsonc.
+name: Deploy ke Cloudflare
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: cloudflare-deploy
+  cancel-in-progress: false   # jangan memotong deploy yang sedang jalan; yang berikutnya menunggu
+
+jobs:
+  deploy:
+    name: Cek & deploy
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cloudflare
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: cloudflare/package-lock.json
+
+      - name: Pasang dependensi
+        run: npm ci
+
+      - name: Sinkron aset & typecheck
+        run: |
+          npm run sync
+          npx tsc --noEmit
+
+      - name: Cek secret CLOUDFLARE_API_TOKEN
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error title=CLOUDFLARE_API_TOKEN belum diisi::Buat token (template Edit Cloudflare Workers) lalu simpan di Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+
+      - name: Deploy
+        run: npx wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
+      - name: Cek situs live
+        run: |
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+          B=https://terranova-granuma.moh-tetuko.workers.dev
+          for p in / /intro/ /meta-statis /assets/ff_modules.js; do
+            curl -fsS -A "$UA" -o /dev/null -w "%{http_code} $p\n" "$B$p"
+          done
+          curl -fsS -A "$UA" -H "Range: bytes=0-511" -o /dev/null -w "%{http_code} ending mp4 (harus 206)\n" "$B/assets/ending/e1_bumi_pulih.mp4" | tee /tmp/r.txt
+          grep -q '^206' /tmp/r.txt
