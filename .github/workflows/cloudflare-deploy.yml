@@ -34,6 +34,7 @@ jobs:
       - name: Sinkron aset & typecheck
         run: |
           npm run sync
+          npx wrangler types   # worker-configuration.d.ts tidak disimpan di git
           npx tsc --noEmit
 
       - name: Cek secret CLOUDFLARE_API_TOKEN
