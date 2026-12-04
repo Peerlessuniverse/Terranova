@@ -154,12 +154,56 @@ async function bacaState(db: D1Database, akunId: number, cfg?: RuntimeConfig): P
   return s;
 }
 
+// ---- Safe state writes (5 Dec 2026) ----
+// Every write of a player's state is guarded by a revision number (s._rev). The write only lands if nobody else
+// wrote the same player in between; otherwise the whole D1 batch rolls back and the caller recomputes from fresh
+// data. Without this, a purchase or an admin gift could be overwritten by that player's own action running at
+// the same moment (the GC "disappeared").
+const KONFLIK = 'konflik-state';
+function revDari(s: GameState): number {
+  return Math.trunc(Number(s._rev ?? 0)) || 0;
+}
+function tulisState(db: D1Database, akunId: number, s: GameState, revLama: number): D1PreparedStatement[] {
+  s._rev = revLama + 1;
+  return [
+    // json('{') raises "malformed JSON" -> the batch fails and rolls back when the stored revision moved on
+    db
+      .prepare(`SELECT json(CASE WHEN COALESCE((SELECT json_extract(data,'$._rev') FROM pemain_akun WHERE akun_id=?),0)=? THEN '1' ELSE '{${KONFLIK}' END)`)
+      .bind(akunId, revLama),
+    db.prepare('INSERT OR REPLACE INTO pemain_akun(akun_id, data) VALUES(?,?)').bind(akunId, JSON.stringify(s)),
+  ];
+}
+function guardLapakAktif(db: D1Database, ids: number[]): D1PreparedStatement {
+  const ph = ids.map(() => '?').join(',');
+  return db
+    .prepare(`SELECT json(CASE WHEN (SELECT COUNT(*) FROM lapak WHERE status='aktif' AND id IN (${ph}))=? THEN '1' ELSE '{${KONFLIK}' END)`)
+    .bind(...ids, ids.length);
+}
+const isKonflik = (e: unknown) => /malformed JSON|konflik-state/i.test(String((e as Error)?.message ?? e));
+async function cobaUlang<T>(fn: () => Promise<T>, kali = 5): Promise<T> {
+  for (let i = 1; ; i++) {
+    try {
+      return await fn();
+    } catch (e) {
+      if (!isKonflik(e) || i >= kali) {
+        if (isKonflik(e)) throw new Error('Server sedang sibuk memproses data yang sama. Coba lagi sebentar.');
+        throw e;
+      }
+      await new Promise(r => setTimeout(r, 30 * i + Math.random() * 40));
+    }
+  }
+}
+
 async function transaksi(db: D1Database, akunId: number, payload?: GameState, key?: string) {
+  return cobaUlang(() => transaksiSekali(db, akunId, payload, key));
+}
+async function transaksiSekali(db: D1Database, akunId: number, payload?: GameState, key?: string) {
   const cfg = await getActiveConfig(db);
   const kini = Date.now() / 1000;
   cfg.event_bonus = EVENT.hitungBonusEvent(await EVENT.daftarEventAktif(db, kini));
   const row = await db.prepare('SELECT data FROM pemain_akun WHERE akun_id=?').bind(akunId).first<{ data: string }>();
   const s = row ? migrasiState(JSON.parse(row.data), cfg) : stateAwal(cfg.starter_gc);
+  const rev = row ? revDari(JSON.parse(row.data)) : 0;
   settleWaktu(s, kini);
   let pesan = '';
   const stmts: D1PreparedStatement[] = [];
@@ -179,7 +223,7 @@ async function transaksi(db: D1Database, akunId: number, payload?: GameState, ke
     }
   }
   const klaim = autoKlaim(s, kini).map(angkaId);
-  stmts.push(db.prepare('INSERT OR REPLACE INTO pemain_akun(akun_id, data) VALUES(?,?)').bind(akunId, JSON.stringify(s)));
+  stmts.push(...tulisState(db, akunId, s, rev));
   await db.batch(stmts);
   return { state: s, meta: ringkasanEkstra(s, kini, cfg), pesan: angkaId(pesan), klaim };
 }
@@ -534,6 +578,23 @@ export default {
             .all();
           return jsonResp({ items: res.results ?? [] });
         }
+        if (jalan === '/admin/cari_akun') {   // suggestions for the "give GC" form: username, email or in-game name
+          const akun = await akunDariRequest(env.DB, req, kini);
+          if (!isAdmin(akun, env.TN_ADMIN_USERS)) return jsonResp({ pesan: 'Khusus akun admin.' }, 403);
+          const q = String(url.searchParams.get('q') ?? '').trim().replace(/^@/, '').slice(0, 60);
+          if (q.length < 2) return jsonResp({ items: [] });
+          const pola = '%' + q.replace(/[\\%_]/g, m => '\\' + m) + '%';
+          const res = await env.DB
+            .prepare(
+              "SELECT a.username, a.email, json_extract(p.data,'$.nama') AS nama, json_extract(p.data,'$.koin') AS koin, json_extract(p.data,'$.tier') AS tier " +
+                "FROM akun a LEFT JOIN pemain_akun p ON p.akun_id=a.id " +
+                "WHERE a.username LIKE ?1 ESCAPE '\\' OR a.email LIKE ?1 ESCAPE '\\' OR json_extract(p.data,'$.nama') LIKE ?1 ESCAPE '\\' " +
+                'ORDER BY (a.username = ?2 COLLATE NOCASE) DESC, a.username LIMIT 8',
+            )
+            .bind(pola, q)
+            .all();
+          return jsonResp({ items: res.results ?? [] });
+        }
         if (jalan === '/admin/blokir') {
           const akun = await akunDariRequest(env.DB, req, kini);
           if (!isAdmin(akun, env.TN_ADMIN_USERS)) return jsonResp({ pesan: 'Khusus akun admin.' }, 403);
@@ -808,25 +869,46 @@ export default {
         }
 
         if (jalan === '/alun/jual') {
-          const s = await bacaState(env.DB, akun.id);
-          perlu(s && s.diterima, 'Terima panggilan Gaia dahulu.');
+          // Displayed goods are taken out of the seller's warehouse and held by the booth (escrow, 5 Dec 2026),
+          // so a listed item can always be bought: before this, the seller could use or sell the stock elsewhere
+          // and every checkout failed with "stok penjual habis".
           const barang = String(data.barang ?? '');
           const gram = data.gram;
           const harga = data.harga;
           perlu(Number.isInteger(gram) && Number.isInteger(harga), 'Isi jumlah dan harga dengan angka bulat.');
-          ALUN.cekTawaran(s, barang, gram, harga);
           const cnt = await env.DB
             .prepare("SELECT COUNT(*) AS c FROM lapak WHERE penjual_id=? AND status='aktif'")
             .bind(akun.id)
             .first<{ c: number }>();
           perlu(Number(cnt?.c ?? 0) < ALUN.LAPAK_MAKS, `Maksimal ${ALUN.LAPAK_MAKS} barang di booth. Tarik salah satu dulu.`);
-          await env.DB
-            .prepare("INSERT INTO lapak(penjual_id, barang, gram, harga, status, dibuat) VALUES(?,?,?,?, 'aktif', ?)")
-            .bind(akun.id, barang, gram, harga, kini)
-            .run();
+          const cfg = await getActiveConfig(env.DB);
+          const hasil = await cobaUlang(async () => {
+            const row = await env.DB.prepare('SELECT data FROM pemain_akun WHERE akun_id=?').bind(akun.id).first<{ data: string }>();
+            perlu(row !== null, 'Terima panggilan Gaia dahulu.');
+            const s = migrasiState(JSON.parse(row.data), cfg);
+            const rev = revDari(JSON.parse(row.data));
+            perlu(s.diterima, 'Terima panggilan Gaia dahulu.');
+            settleWaktu(s, kini);
+            ALUN.cekTawaran(s, barang, gram, harga);
+            const ins = await env.DB
+              .prepare("INSERT INTO lapak(penjual_id, barang, gram, harga, status, dibuat) VALUES(?,?,?,?, 'aktif', ?) RETURNING id")
+              .bind(akun.id, barang, gram, harga, kini)
+              .first<{ id: number }>();
+            const lid = Number(ins?.id);
+            ALUN.titipkan(s, lid, barang, gram);
+            try {
+              await env.DB.batch(tulisState(env.DB, akun.id, s, rev));
+            } catch (e) {
+              await env.DB.prepare('DELETE FROM lapak WHERE id=?').bind(lid).run();   // undo the listing, then retry
+              throw e;
+            }
+            return s;
+          });
           return jsonResp({
             ok: true,
-            pesan: `${ALUN.namaBarang(barang)} ${fmtId(gram)} g dipajang di boothmu (${harga === 0 ? 'gratis' : `${fmtId(harga)} GC`}).`,
+            state: hasil,
+            meta: ringkasanEkstra(hasil, kini, cfg),
+            pesan: `${ALUN.namaBarang(barang)} ${fmtId(gram)} g dipajang di boothmu (${harga === 0 ? 'gratis' : `${fmtId(harga)} GC`}). Barangnya dititipkan di booth sampai laku atau kamu tarik.`,
           });
         }
 
@@ -845,32 +927,48 @@ export default {
           const penjualId = rows[0].penjual_id;
           perlu(rows.every(r => r.penjual_id === penjualId), 'Checkout hanya untuk barang dari satu booth.');
           perlu(penjualId !== akun.id, 'Itu boothmu sendiri.');
-          const pRow = await env.DB.prepare('SELECT data FROM pemain_akun WHERE akun_id=?').bind(penjualId).first<{ data: string }>();
-          const bRow = await env.DB.prepare('SELECT data FROM pemain_akun WHERE akun_id=?').bind(akun.id).first<{ data: string }>();
-          perlu(pRow !== null && bRow !== null, 'Data pemain tidak ditemukan.');
-          const stPenjual = migrasiState(JSON.parse(pRow.data), cfg);
-          const stPembeli = migrasiState(JSON.parse(bRow.data), cfg);
-          settleWaktu(stPenjual, kini);
-          settleWaktu(stPembeli, kini);
           let total = 0;
           let totalG = 0;
-          for (const r of rows) {
-            try {
-              ALUN.selesaikanTransaksiAlun(stPenjual, stPembeli, r.barang, r.gram, r.harga, kini);
-            } catch (err) {
-              if (String((err as Error).message).includes('penjual')) {
-                await env.DB.prepare("UPDATE lapak SET status='habis', selesai=? WHERE id=?").bind(kini, r.id).run();
+          const stPembeli = await cobaUlang(async () => {
+            const pRow = await env.DB.prepare('SELECT data FROM pemain_akun WHERE akun_id=?').bind(penjualId).first<{ data: string }>();
+            const bRow = await env.DB.prepare('SELECT data FROM pemain_akun WHERE akun_id=?').bind(akun.id).first<{ data: string }>();
+            perlu(pRow !== null && bRow !== null, 'Data pemain tidak ditemukan.');
+            const stPenjual = migrasiState(JSON.parse(pRow.data), cfg);
+            const stBeli = migrasiState(JSON.parse(bRow.data), cfg);
+            const revP = revDari(JSON.parse(pRow.data));
+            const revB = revDari(JSON.parse(bRow.data));
+            settleWaktu(stPenjual, kini);
+            settleWaktu(stBeli, kini);
+            total = 0;
+            totalG = 0;
+            for (const r of rows) {
+              try {
+                ALUN.selesaikanTransaksiAlun(stPenjual, stBeli, r.barang, r.gram, r.harga, kini, r.id);
+              } catch (err) {
+                if (String((err as Error).message).includes('penjual')) {   // old (pre-escrow) listing whose stock is gone
+                  await env.DB.prepare("UPDATE lapak SET status='habis', selesai=? WHERE id=?").bind(kini, r.id).run();
+                }
+                throw err;
               }
-              throw err;
+              total += r.harga;
+              totalG += r.gram;
             }
-            total += r.harga;
-            totalG += r.gram;
-          }
-          await env.DB.batch([
-            env.DB.prepare('INSERT OR REPLACE INTO pemain_akun(akun_id, data) VALUES(?,?)').bind(penjualId, JSON.stringify(stPenjual)),
-            env.DB.prepare('INSERT OR REPLACE INTO pemain_akun(akun_id, data) VALUES(?,?)').bind(akun.id, JSON.stringify(stPembeli)),
-            ...rows.map(r => env.DB.prepare("UPDATE lapak SET status='terjual', pembeli_id=?, selesai=? WHERE id=?").bind(akun.id, kini, r.id)),
-          ]);
+            await env.DB.batch([
+              guardLapakAktif(env.DB, rows.map(r => r.id)),   // nobody else bought these in the meantime
+              ...tulisState(env.DB, penjualId, stPenjual, revP),
+              ...tulisState(env.DB, akun.id, stBeli, revB),
+              ...rows.map(r => env.DB.prepare("UPDATE lapak SET status='terjual', pembeli_id=?, selesai=? WHERE id=?").bind(akun.id, kini, r.id)),
+            ]);
+            return stBeli;
+          }).catch(async e => {
+            // a retry after a conflict may find the goods already sold to someone else
+            if (isKonflik(e) || /sibuk/.test(String((e as Error).message))) {
+              const ph2 = uniq.map(() => '?').join(',');
+              const masih = await env.DB.prepare(`SELECT COUNT(*) AS c FROM lapak WHERE status='aktif' AND id IN (${ph2})`).bind(...uniq).first<{ c: number }>();
+              perlu(Number(masih?.c ?? 0) === uniq.length, 'Sebagian barang baru saja dibeli pemain lain. Muat ulang booth.');
+            }
+            throw e;
+          });
           return jsonResp({
             ok: true,
             state: stPembeli,
@@ -881,12 +979,32 @@ export default {
 
         if (jalan === '/alun/batal') {
           const lid = Math.trunc(Number(data.id ?? 0));
-          const res = await env.DB
-            .prepare("UPDATE lapak SET status='batal', selesai=? WHERE id=? AND penjual_id=? AND status='aktif'")
-            .bind(kini, lid, akun.id)
-            .run();
-          perlu(Number(res.meta.changes) === 1, 'Barang tidak ditemukan atau sudah tidak dipajang.');
-          return jsonResp({ ok: true, pesan: 'Barang ditarik dari booth.' });
+          const cfg = await getActiveConfig(env.DB);
+          const hasil = await cobaUlang(async () => {
+            const l = await env.DB
+              .prepare("SELECT id, barang, gram FROM lapak WHERE id=? AND penjual_id=? AND status='aktif'")
+              .bind(lid, akun.id)
+              .first<{ id: number; barang: string; gram: number }>();
+            perlu(l !== null, 'Barang tidak ditemukan atau sudah tidak dipajang.');
+            const row = await env.DB.prepare('SELECT data FROM pemain_akun WHERE akun_id=?').bind(akun.id).first<{ data: string }>();
+            perlu(row !== null, 'Data pemain tidak ditemukan.');
+            const s = migrasiState(JSON.parse(row.data), cfg);
+            const rev = revDari(JSON.parse(row.data));
+            settleWaktu(s, kini);
+            const kembali = ALUN.ambilTitipan(s, l.id, true);   // escrowed goods go back to the warehouse
+            await env.DB.batch([
+              guardLapakAktif(env.DB, [l.id]),
+              env.DB.prepare("UPDATE lapak SET status='batal', selesai=? WHERE id=?").bind(kini, l.id),
+              ...tulisState(env.DB, akun.id, s, rev),
+            ]);
+            return { s, kembali, l };
+          });
+          return jsonResp({
+            ok: true,
+            state: hasil.s,
+            meta: ringkasanEkstra(hasil.s, kini, cfg),
+            pesan: hasil.kembali ? `Barang ditarik dari booth: ${ALUN.namaBarang(hasil.l.barang)} ${fmtId(hasil.l.gram)} g kembali ke gudangmu.` : 'Barang ditarik dari booth.',
+          });
         }
 
         // ---- Admin POST routes
@@ -896,22 +1014,31 @@ export default {
           const gc = data.gc;
           perlu(Number.isInteger(gc) && gc >= 1 && gc <= DONASI_GC_MAKS, `Jumlah GC 1–${fmtId(DONASI_GC_MAKS)}.`);
           const catatan = String(data.catatan ?? '').trim().replace(/\s+/g, ' ').slice(0, 120);
-          const row = await env.DB.prepare('SELECT id, username FROM akun WHERE username = ? OR email = ?').bind(siapa, siapa.toLowerCase()).first<{ id: number; username: string }>();
-          perlu(row !== null, 'Akun tidak ditemukan. Isi nama pengguna atau email akun game donatur.');
-          const pRow = await env.DB.prepare('SELECT data FROM pemain_akun WHERE akun_id=?').bind(row.id).first<{ data: string }>();
-          perlu(pRow !== null, 'Pemain ini belum memulai permainan.');
+          perlu(siapa.length >= 2, 'Isi nama pengguna atau email akun game penerima.');
+          // username and email are matched without regard to letter case (5 Dec 2026: "Budi" vs "budi" failed before)
+          const row = await env.DB
+            .prepare('SELECT id, username FROM akun WHERE username = ?1 COLLATE NOCASE OR email = ?2 COLLATE NOCASE LIMIT 1')
+            .bind(siapa.replace(/^@/, ''), siapa.toLowerCase())
+            .first<{ id: number; username: string }>();
+          perlu(row !== null, `Akun “${siapa}” tidak ditemukan. Ketik minimal 2 huruf lalu pilih dari daftar saran.`);
           const cfg = await getActiveConfig(env.DB);
-          const s = migrasiState(JSON.parse(pRow.data), cfg);
-          settleWaktu(s, kini);
-          s.koin += gc;
-          s.wallet.donasi_gc = (s.wallet.donasi_gc ?? 0) + gc;
-          s.wallet.self_made_provisional = false;
-          pushCelebration(s, 'coin', `Terima kasih atas donasimu! +${fmtId(gc)} GC`, 'Dukunganmu membantu Terra Granuma terus berkembang. 💚', 3, kini);
-          const pesan = `${fmtId(gc)} GC diberikan kepada ${row.username}${catatan ? ` (${catatan}).` : '.'}`;
-          await env.DB.batch([
-            env.DB.prepare('INSERT OR REPLACE INTO pemain_akun(akun_id, data) VALUES(?,?)').bind(row.id, JSON.stringify(s)),
-            env.DB.prepare('INSERT INTO donasi_gc(akun_id, gc, catatan, oleh, waktu) VALUES(?,?,?,?,?)').bind(row.id, gc, catatan, akun.username, kini),
-          ]);
+          const saldo = await cobaUlang(async () => {
+            const pRow = await env.DB.prepare('SELECT data FROM pemain_akun WHERE akun_id=?').bind(row.id).first<{ data: string }>();
+            perlu(pRow !== null, 'Pemain ini belum memulai permainan.');
+            const s = migrasiState(JSON.parse(pRow.data), cfg);
+            const rev = revDari(JSON.parse(pRow.data));
+            settleWaktu(s, kini);
+            s.koin += gc;
+            s.wallet.donasi_gc = (s.wallet.donasi_gc ?? 0) + gc;
+            s.wallet.self_made_provisional = false;
+            pushCelebration(s, 'coin', `Terima kasih atas donasimu! +${fmtId(gc)} GC`, 'Dukunganmu membantu Terra Granuma terus berkembang. 💚', 3, kini);
+            await env.DB.batch([
+              ...tulisState(env.DB, row.id, s, rev),
+              env.DB.prepare('INSERT INTO donasi_gc(akun_id, gc, catatan, oleh, waktu) VALUES(?,?,?,?,?)').bind(row.id, gc, catatan, akun.username, kini),
+            ]);
+            return s.koin;
+          });
+          const pesan = `${fmtId(gc)} GC diberikan kepada ${row.username}${catatan ? ` (${catatan})` : ''}. Saldonya sekarang ${fmtId(saldo)} GC.`;
           await adminCatat(env.DB, akun.username, pesan, kini);
           return jsonResp({ ok: true, pesan });
         }
@@ -1005,13 +1132,16 @@ export default {
           await cekRateLimit(env.DB, `fb:${akun.id}`, cap, 3600, 'Terlalu banyak kiriman masukan dalam 1 jam. Coba lagi nanti.', kini);
           const cat = String(data.category ?? 'umum').slice(0, 32);
           const rating = Math.max(1, Math.min(5, Math.trunc(Number(data.rating ?? 5) || 5)));
-          const msg = String(data.message ?? '').trim().slice(0, 1000);
-          perlu(msg.length >= 3, 'Tulis masukan minimal 3 karakter.');
-          await env.DB
-            .prepare('INSERT INTO feedback(akun_id, category, rating, message, consent, created_at) VALUES(?,?,?,?,?,?)')
+          const isi = String(data.message ?? '').trim().slice(0, 1000);
+          perlu(isi.length >= 3, 'Tulis pesan minimal 3 karakter.');
+          // sent like an e-mail to the admin: an optional subject line is kept as the first line ("Perihal: …")
+          const perihal = String(data.subjek ?? '').trim().replace(/\s+/g, ' ').slice(0, 80);
+          const msg = perihal ? `Perihal: ${perihal}\n${isi}` : isi;
+          const ins = await env.DB
+            .prepare('INSERT INTO feedback(akun_id, category, rating, message, consent, created_at) VALUES(?,?,?,?,?,?) RETURNING id')
             .bind(akun.id, cat, rating, msg, data.consent ? 1 : 0, kini)
-            .run();
-          return jsonResp({ ok: true, pesan: 'Terima kasih! Masukanmu tersimpan.' });
+            .first<{ id: number }>();
+          return jsonResp({ ok: true, no: Number(ins?.id ?? 0), pesan: '📨 Pesanmu terkirim ke admin. Terima kasih!' });
         }
 
         // ---- Main Gameplay Action (/aksi)

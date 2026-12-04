@@ -49,7 +49,7 @@ window.TN_ISTILAH = [
    {
     "k": "TR01–TR05",
     "p": "Trayek Angkut",
-    "a": "Jendela angkut berjadwal (waktu WIB), misalnya TR01 sisa pasar pagi pukul 06–09, dengan bonus GC."
+    "a": "Jendela angkut berjadwal, misalnya TR01 sisa pasar pagi pukul 06–09, dengan bonus GC."
    },
    {
     "k": "DLE",
@@ -165,11 +165,6 @@ window.TN_ISTILAH = [
   "ik": "🕐",
   "judul": "Waktu & Satuan",
   "isi": [
-   {
-    "k": "WIB",
-    "p": "Waktu Indonesia Barat",
-    "a": "Jam siang–malam di game mengikuti waktu nyata WIB."
-   },
    {
     "k": "g / kg",
     "p": "gram / kilogram",

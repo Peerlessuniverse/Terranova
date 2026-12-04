@@ -127,6 +127,32 @@ export function bersihNamaToko(nama: unknown): string {
   return clean || 'Lapak Hijau';
 }
 
+// ---- Booth escrow (5 Dec 2026) ----
+// Goods put on display leave the seller's warehouse and are held by the booth: s.lapak_titip[listingId].
+// Listings made before this change have no entry and still take the goods from the seller's warehouse at checkout.
+type Titipan = { barang: string; gram: number };
+function daftarTitip(s: GameState): Record<string, Titipan> {
+  if (!s.lapak_titip || typeof s.lapak_titip !== 'object') s.lapak_titip = {};
+  return s.lapak_titip as Record<string, Titipan>;
+}
+export function titipkan(s: GameState, lapakId: number, barang: string, gram: number): void {
+  perlu(Number.isInteger(lapakId) && lapakId > 0, 'Gagal memajang barang. Coba lagi.');
+  perlu(stok(s, barang) >= gram, `Stok ${namaBarang(barang).toLowerCase()} di gudangmu kurang.`);
+  ubahStok(s, barang, -gram);
+  daftarTitip(s)[String(lapakId)] = { barang, gram };
+}
+/** Removes a listing's escrow entry; with `kembalikan` the goods return to the seller's warehouse. */
+export function ambilTitipan(s: GameState, lapakId: number, kembalikan: boolean): boolean {
+  const t = daftarTitip(s)[String(lapakId)];
+  if (!t) return false;
+  delete daftarTitip(s)[String(lapakId)];
+  if (kembalikan) ubahStok(s, t.barang, t.gram);
+  return true;
+}
+export function jumlahTitipan(s: GameState): number {
+  return Object.keys(daftarTitip(s)).length;
+}
+
 export function selesaikanTransaksiAlun(
   penjual: GameState,
   pembeli: GameState,
@@ -134,11 +160,17 @@ export function selesaikanTransaksiAlun(
   gram: number,
   harga: number,
   kini: number,
+  lapakId = 0,
 ): void {
-  perlu(stok(penjual, barang) >= gram, 'Stok penjual sudah habis; barang ini ditutup.');
-  perlu(pembeli.koin >= harga, 'Saldo Gaia Coin-mu belum cukup.');
-  perlu(kapGudang(pembeli) - gudangTerpakaiG(pembeli) >= gram, 'Gudangmu tidak cukup untuk barang ini.');
-  ubahStok(penjual, barang, -gram);
+  const dititipkan = lapakId > 0 && Boolean(daftarTitip(penjual)[String(lapakId)]);
+  if (!dititipkan) perlu(stok(penjual, barang) >= gram, 'Stok penjual sudah habis; barang ini ditutup.');
+  perlu(pembeli.koin >= harga, `Saldo Gaia Coin-mu belum cukup (perlu ${harga.toLocaleString('id-ID')} GC).`);
+  perlu(
+    kapGudang(pembeli) - gudangTerpakaiG(pembeli) >= gram,
+    `Gudangmu tidak cukup: perlu ruang ${gram.toLocaleString('id-ID')} g. Kosongkan atau perluas gudang dulu.`,
+  );
+  if (dititipkan) ambilTitipan(penjual, lapakId, false);   // goods already left the seller's warehouse
+  else ubahStok(penjual, barang, -gram);
   penjual.terjual_g += gram;
   penjual.koin += harga;
   penjual.wallet.p2p_gc = (penjual.wallet.p2p_gc ?? 0) + harga;

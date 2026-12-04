@@ -295,6 +295,37 @@ export const KARMA_LAHAN_BATAS = 10;
 export const KARMA_TURUN = { pungut: 0.05, pungut_hilir: 0.3, pungut_sungai: 0.1, pilah: 0.05, olah: 0.1, serah_b3: 1.0 };
 export const KARMA_GOD_MAKS = 25;
 
+// v13: karma terasa — tiap tingkat mengubah harga jual hasil kerja & laju pulih tenaga (dan tampilan dunia di klien)
+export const KARMA_TINGKAT = [
+  { id: 'lestari', nama: 'Lestari', min: 0, harga_pct: 5, pulih_detik: 150, warna: '#4fbf6a', ik: '🌿', desk: 'Bumi berterima kasih: udara jernih, warga ramah.' },
+  { id: 'seimbang', nama: 'Seimbang', min: 10, harga_pct: 0, pulih_detik: 180, warna: '#9bc53d', ik: '🍃', desk: 'Keadaan normal. Jaga terus agar tetap bersih.' },
+  { id: 'waspada', nama: 'Waspada', min: 25, harga_pct: -5, pulih_detik: 210, warna: '#e0b030', ik: '🌫️', desk: 'Kabut tipis mulai terlihat; pembeli menawar lebih rendah.' },
+  { id: 'tercemar', nama: 'Tercemar', min: 50, harga_pct: -15, pulih_detik: 270, warna: '#e07a30', ik: '😷', desk: 'Udara kotor, tanaman layu, warga mengeluh. Harga jual turun.' },
+  { id: 'kritis', nama: 'Kritis', min: 75, harga_pct: -30, pulih_detik: 360, warna: '#d9443a', ik: '☠️', desk: 'Bumi sakit. Harga jual anjlok dan tenaga sangat lambat pulih.' },
+] as const;
+
+// v13: lencana bertingkat Perunggu → Perak → Emas → Platina (hadiah GC hibah sekali per tingkat)
+export const LENCANA_TINGKAT = [
+  { id: 1, nama: 'Perunggu', warna: '#c4834a', hadiah_gc: 0 },
+  { id: 2, nama: 'Perak', warna: '#b9c3cc', hadiah_gc: 2_000 },
+  { id: 3, nama: 'Emas', warna: '#f2c230', hadiah_gc: 7_500 },
+  { id: 4, nama: 'Platina', warna: '#8fe3e8', hadiah_gc: 25_000 },
+] as const;
+
+// v13: Lahan Perluasan — padang rumput kosong (adegan terpisah 1600×900); satu kavling terbuka per kenaikan tier
+export const PERLUASAN_W = 1600;
+export const PERLUASAN_H = 900;
+export const KAVLING: Array<{ id: string; x0: number; y0: number; x1: number; y1: number; tier: string }> = [
+  { id: 'K1', x0: 95, y0: 250, x1: 425, y1: 460, tier: 'Seeker' },
+  { id: 'K2', x0: 465, y0: 250, x1: 795, y1: 460, tier: 'Sorter' },
+  { id: 'K3', x0: 835, y0: 250, x1: 1165, y1: 460, tier: 'Recycler' },
+  { id: 'K4', x0: 1205, y0: 250, x1: 1535, y1: 460, tier: 'Guardian' },
+  { id: 'K5', x0: 95, y0: 560, x1: 425, y1: 770, tier: 'Ascendant' },
+  { id: 'K6', x0: 465, y0: 560, x1: 795, y1: 770, tier: 'Titan' },
+  { id: 'K7', x0: 835, y0: 560, x1: 1165, y1: 770, tier: 'Archon' },
+  { id: 'K8', x0: 1205, y0: 560, x1: 1535, y1: 770, tier: 'God' },
+];
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type GameState = Record<string, any>;
 

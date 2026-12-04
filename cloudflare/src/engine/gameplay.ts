@@ -35,6 +35,11 @@ import {
   JENIS_UMUM,
   KARMA_GOD_MAKS,
   KARMA_LAHAN_BATAS,
+  KARMA_TINGKAT,
+  KAVLING,
+  LENCANA_TINGKAT,
+  PERLUASAN_H,
+  PERLUASAN_W,
   KARMA_PER_JAM,
   KARMA_TURUN,
   KENDARAAN,
@@ -189,7 +194,29 @@ function rBenda(b: GameState): number {
 }
 
 export function bendaMenimpa(s: GameState, x: number, y: number, r: number, kecuali: string | null = null): boolean {
-  return (s.benda ?? []).some((b: GameState) => b.uid !== kecuali && isoDekat(x, y, b.pos[0], b.pos[1], r + rBenda(b)));
+  return (s.benda ?? []).some((b: GameState) => b.uid !== kecuali && !diPerluasan(b) && isoDekat(x, y, b.pos[0], b.pos[1], r + rBenda(b)));
+}
+
+// ---- v13: Lahan Perluasan (adegan terpisah; benda & alat bertanda zona 'perluasan' tidak ikut aturan tabrakan lahan utama)
+export const diPerluasan = (o: GameState | undefined | null): boolean => o?.zona === 'perluasan';
+
+export function kavlingTerbuka(s: GameState): number {
+  return Math.max(0, Math.min(KAVLING.length, (s.gt_claimed ?? []).length - 1));
+}
+
+export function cekPosisiPerluasan(s: GameState, uid: string | null, x: number, y: number, r: number): string | null {
+  const n = kavlingTerbuka(s);
+  if (!n) return 'Lahan Perluasan belum terbuka. Naikkan tier (mulai Seeker) untuk membuka kavling pertama.';
+  const k = KAVLING.findIndex(K => x - r >= K.x0 && x + r <= K.x1 && y - r / 2 >= K.y0 && y + r / 2 <= K.y1);
+  if (k < 0) return 'Taruh di dalam kavling berpagar (jangan di jalan setapak atau pagar).';
+  if (k >= n) return `Kavling ${KAVLING[k].id} masih terkunci. Terbuka saat kamu mencapai tier ${KAVLING[k].tier}.`;
+  for (const b of s.benda ?? []) {
+    if (diPerluasan(b) && b.uid !== uid && isoDekat(x, y, b.pos[0], b.pos[1], r + rBenda(b))) return 'Menimpa benda lain. Geser sedikit.';
+  }
+  for (const m of s.machines_owned ?? []) {
+    if (diPerluasan(m) && m.pos && m.uid !== uid && isoDekat(x, y, m.pos[0], m.pos[1], r + jejakMesin(m.canonical_id))) return 'Menimpa alat lain. Geser sedikit.';
+  }
+  return null;
 }
 
 export function cekPosisiPetak(s: GameState, i: number, x: number, y: number): string | null {
@@ -206,7 +233,7 @@ export function cekPosisiPetak(s: GameState, i: number, x: number, y: number): s
     }
   }
   for (const m of s.machines_owned ?? []) {
-    const mp = posisiMesin(m);
+    const mp = diPerluasan(m) ? null : posisiMesin(m);
     if (mp && isoDekat(mp[0], mp[1], x, cy, jejakMesin(m.canonical_id) + PETAK_R)) {
       return 'Petak menimpa alat. Pindahkan alatnya dulu atau pilih tempat lain.';
     }
@@ -242,7 +269,7 @@ export function cekPosisiBenda(s: GameState, uid: string | null, x: number, y: n
   if (petakMenimpa(s, x, y, r)) return 'Posisi menimpa petak tanam.';
   if (bendaMenimpa(s, x, y, r, uid)) return 'Posisi menimpa benda lain. Geser sedikit.';
   for (const m of s.machines_owned ?? []) {
-    const mp = posisiMesin(m);
+    const mp = diPerluasan(m) ? null : posisiMesin(m);
     if (mp && isoDekat(x, y, mp[0], mp[1], r + jejakMesin(m.canonical_id))) return 'Posisi menimpa alat. Geser sedikit.';
   }
   return null;
@@ -258,7 +285,7 @@ function cariPosisiBenda(s: GameState, r: number): [number, number] | null {
     for (let y = 240; y < 700; y += 15) titik.push([x, y]);
   }
   titik.sort((a, b) => (a[0] - cx) ** 2 + (2 * (a[1] - cy)) ** 2 - ((b[0] - cx) ** 2 + (2 * (b[1] - cy)) ** 2));
-  const lain: [[number, number], number][] = (s.benda ?? []).map((b: GameState) => [b.pos, rBenda(b)]);
+  const lain: [[number, number], number][] = (s.benda ?? []).filter((b: GameState) => !diPerluasan(b)).map((b: GameState) => [b.pos, rBenda(b)]);
   for (const [hindari, renggang] of [[true, true], [true, false], [false, false]]) {
     for (const [x, y] of titik) {
       if (hindari && dekatTitikSampah(x, y, r)) continue;
@@ -279,7 +306,7 @@ export function cekPosisi(s: GameState, uid: string, cid: string, x: number, y: 
   if (petakMenimpa(s, x, y, r)) return 'Posisi menimpa petak tanam. Geser sedikit.';
   if (bendaMenimpa(s, x, y, r)) return 'Posisi menimpa benda di lahan. Geser sedikit.';
   for (const m of s.machines_owned ?? []) {
-    if (m.uid === uid) continue;
+    if (m.uid === uid || diPerluasan(m)) continue;
     const p = posisiMesin(m);
     if (!p) continue;
     const r2 = jejakMesin(m.canonical_id);
@@ -332,7 +359,7 @@ export function cariPosisiBebas(s: GameState, uid: string, cid: string): [number
   const r = jejakMesin(cid);
   const lain: Array<[[number, number], number]> = [];
   for (const m of s.machines_owned ?? []) {
-    if (m.uid === uid) continue;
+    if (m.uid === uid || diPerluasan(m)) continue;
     const p = posisiMesin(m);
     if (p) lain.push([p, jejakMesin(m.canonical_id)]);
   }
@@ -350,7 +377,7 @@ export function cariPosisiBebas(s: GameState, uid: string, cid: string): [number
 function titikTertutupAlat(s: GameState): Set<string> {
   const alat: Array<[[number, number], number]> = [];
   for (const m of s.machines_owned ?? []) {
-    const p = posisiMesin(m);
+    const p = diPerluasan(m) ? null : posisiMesin(m);
     if (p) alat.push([p, jejakMesin(m.canonical_id)]);
   }
   const out = new Set<string>();
@@ -389,7 +416,8 @@ export function kapKompos(s: GameState): number {
 
 export function tataUlangMesin(raw: GameState): void {
   for (const m of raw.machines_owned ?? []) {
-    if (MESIN_TIDAK_DIPASANG.has(m.canonical_id) || m.disimpan) continue;
+    if (MESIN_TIDAK_DIPASANG.has(m.canonical_id) || m.disimpan || (diPerluasan(m) && m.pos)) continue;
+    delete m.zona;
     let p = posisiMesin(m);
     m.slot = null;
     delete m.pos;
@@ -407,7 +435,7 @@ export function efekMesin(cid: string): string[] {
   if (cid in DRES_WATT) {
     const [w, jenis] = DRES_WATT[cid];
     if (jenis === 'surya') {
-      out.push(`☀️ Mengisi baterai otomatis saat siang (WIB): +${fmtId(w)} W terpasang ≈ ${((w * 4.97) / 1000).toFixed(2)} kWh/hari`);
+      out.push(`☀️ Mengisi baterai otomatis saat siang: +${fmtId(w)} W terpasang ≈ ${((w * 4.97) / 1000).toFixed(2)} kWh/hari`);
     } else {
       out.push(`💧 Mengisi baterai 24 jam: +${fmtId(w)} W ≈ ${((w * 24) / 1000).toFixed(1)} kWh/hari`);
     }
@@ -589,7 +617,7 @@ function drainVitality(s: GameState, amount: number, kini: number): void {
 function perluTenaga(s: GameState): void {
   perlu(
     Math.trunc(s.vitality ?? 100) > 0,
-    `😵 Kamu kelelahan (Vitalitas 0%). Makan di Warung Sehat, konsumsi hasil panen, atau istirahat sebentar: tenaga pulih +1% tiap ${VIT_PULIH_DETIK / 60} menit hingga ${VIT_PULIH_MAKS}%.`,
+    `😵 Kamu kelelahan (Vitalitas 0%). Makan di Warung Sehat, konsumsi hasil panen, atau istirahat sebentar: tenaga pulih +1% tiap ${String(tingkatKarma(s).pulih_detik / 60).replace('.', ',')} menit hingga ${VIT_PULIH_MAKS}% (lebih cepat bila karma rendah).`,
   );
 }
 
@@ -600,10 +628,11 @@ function pulihIstirahat(s: GameState, kini: number): void {
     s.vit_t = kini;
     return;
   }
-  const n = Math.floor((kini - t) / VIT_PULIH_DETIK);
+  const d = tingkatKarma(s).pulih_detik;   // v13: karma tinggi = tenaga lebih lambat pulih
+  const n = Math.floor((kini - t) / d);
   if (n > 0) {
     s.vitality = Math.min(VIT_PULIH_MAKS, v + n);
-    s.vit_t = t + n * VIT_PULIH_DETIK;
+    s.vit_t = t + n * d;
   }
 }
 
@@ -628,6 +657,23 @@ function b3BelumDijemputKg(s: GameState): number {
 
 function ubahKarma(s: GameState, delta: number): void {
   s.karma = Math.round(Math.max(0, Math.min(100, Number(s.karma ?? 0) + delta)) * 100) / 100;
+}
+
+// v13: karma terasa — tingkat karma menentukan penyesuaian harga jual dan laju pulih tenaga
+export function tingkatKarma(s: GameState): (typeof KARMA_TINGKAT)[number] {
+  const k = Number(s.karma ?? 0);
+  let out: (typeof KARMA_TINGKAT)[number] = KARMA_TINGKAT[0];
+  for (const x of KARMA_TINGKAT) if (k >= x.min) out = x;
+  return out;
+}
+
+function hargaKarma(s: GameState, gc: number): number {
+  return Math.max(1, gc + Math.trunc((gc * tingkatKarma(s).harga_pct) / 100));
+}
+
+function catatanKarma(s: GameState): string {
+  const t = tingkatKarma(s);
+  return t.harga_pct ? ` ${t.ik} Karma ${t.nama}: harga ${t.harga_pct > 0 ? '+' : ''}${t.harga_pct}%.` : '';
 }
 
 export function sumberKarma(s: GameState) {
@@ -690,7 +736,7 @@ export function updateWealthAndMilestones(s: GameState, kini: number): void {
 // ---- Dynamic Events, TR Windows, Spawns ----
 export function activeTrWindow(kini: number) {
   const dt = wibDate(kini);
-  const h = dt.getUTCHours();
+  const h = Math.floor(jamGame(kini));   // window hours follow the game clock; the claim key stays one per real day
   const jsDay = dt.getUTCDay(); // 0=Sun, 6=Sat
   const wd = jsDay === 0 ? 6 : jsDay - 1; // 5=Sat, 6=Sun
   const dayKey = wibDayStr(kini);
@@ -764,9 +810,14 @@ function faktorSpawn(s: GameState, kini: number): number {
 }
 
 // ---- Solar / DRES ----
-export function jamWib(t: number): number {
-  return ((((t + 7 * 3600) % 86400) + 86400) % 86400) / 3600.0;
+// Game clock (5 Dec 2026): 1 game minute = 6 real seconds, so one game day (morning-noon-evening-night) lasts
+// 2 h 24 min of real time. Every server and client derives the same clock from Unix time, so all players share it.
+// Daily things (events, missions, quests) still reset on the real calendar day.
+export const WAKTU_SKALA = 10;
+export function jamGame(t: number): number {
+  return ((((t * WAKTU_SKALA + 7 * 3600) % 86400) + 86400) % 86400) / 3600.0;
 }
+export const jamWib = jamGame;   // old name, kept for callers
 
 export function faktorSurya(t: number): number {
   const h = jamWib(t);
@@ -775,8 +826,13 @@ export function faktorSurya(t: number): number {
   return SURYA_PUNCAK * Math.sin((Math.PI * (h - SURYA_TERBIT_JAM)) / lama);
 }
 
+// Sun-hours accumulated up to t, in REAL hours: integrated on the game clock, then divided by the speed-up,
+// so solar energy per real day stays the same as before (more, shorter days instead of one long one).
 function kumulatifSurya(t: number): number {
-  const lokal = t + 7 * 3600;
+  return kumulatifSuryaGame(t * WAKTU_SKALA) / WAKTU_SKALA;
+}
+function kumulatifSuryaGame(tg: number): number {
+  const lokal = tg + 7 * 3600;
   const hari = Math.floor(lokal / 86400);
   const sisa = lokal - hari * 86400;
   const h = sisa / 3600.0;
@@ -814,7 +870,7 @@ export function infoWaktu(s: GameState, kini: number) {
   const [suryaW, hidroW] = wattDres(s, activeDynamicEvent(kini));
   const f = faktorSurya(kini);
   return {
-    jam: Math.round(h * 1000) / 1000, fase, zona: 'WIB', zona_offset_jam: 7,
+    jam: Math.round(h * 1000) / 1000, fase, zona: 'WIB', zona_offset_jam: 7, skala: WAKTU_SKALA,
     terbit_jam: SURYA_TERBIT_JAM, terbenam_jam: SURYA_TERBENAM_JAM,
     faktor_surya: Math.round(f * 1000) / 1000,
     surya_terpasang_w: suryaW, hidro_terpasang_w: hidroW,
@@ -1183,24 +1239,47 @@ export function daftarPr(s: GameState) {
   }));
 }
 
+// v13: lencana bertingkat — setiap lencana punya 4 target (Perunggu, Perak, Emas, Platina); tingkat tidak pernah turun
 export function daftarPencapaian(s: GameState) {
   const st = s.stat;
   const dalamSisa = (s.sampah_liar ?? []).filter((t: GameState) => t.zona === 'dalam').length;
   const saudagarVal = s.economy_mode === 'realistic_v1' ? Math.max(s.wallet.operating_profit_gc, st.laba_operasi_puncak_gc ?? 0) : s.koin;
-  const saudagarDesc = s.economy_mode === 'realistic_v1' ? 'Raih laba operasi kumulatif 2.000 GC.' : 'Kumpulkan 2.000 Gaia Coin.';
-  const data: Array<[string, number, string, string, number, number]> = [
-    ['pungut', 1, 'Tangan Pertama', 'Pungut sampah pertamamu.', st.pungut, 1],
-    ['pilah', 2, 'Pemilah Andal', 'Pilah 10 kg bahan campuran di Area Pilah.', Math.floor(st.pilah_g / 1000), 10],
-    ['kompos', 3, 'Penyubur Tanah', 'Buat kompos pertamamu.', st.kompos, 1],
-    ['panen', 4, 'Panen Perdana', 'Panen sayur dari kebunmu.', st.panen, 1],
-    ['saudagar', 5, 'Saudagar Hijau', saudagarDesc, Math.min(Math.max(0, saudagarVal), 2000), 2000],
-    ['sungai', 6, 'Penjaga Sungai', 'Bersihkan 5 sampah di tepi/aliran sungai.', st.sungai + st.sungai_apung, 5],
-    ['petani', 7, 'Petani Kota', 'Miliki petak tanam tambahan.', (s.petak ?? []).length, 1],
-    ['bersih', 8, 'Lahan Bersih', 'Bersihkan semua sampah di halaman lahanmu.', s.diterima ? TITIK_DALAM.length - dalamSisa : 0, TITIK_DALAM.length],
+  const hari = (st.hari_bersih ?? []).length;
+  const yardBersih = s.diterima ? TITIK_DALAM.length - dalamSisa : 0;
+  const nPot = (s.benda ?? []).filter((b: GameState) => b.jenis === 'pot').length;
+  // [id, ikon, judul, deskripsi umum, nilai, target per tingkat, satuan]
+  const data: Array<[string, number, string, string, number, number[], string]> = [
+    ['pungut', 1, 'Tangan Pertama', 'Pungut sampah', st.pungut, [1, 50, 250, 1000], 'kali'],
+    ['pilah', 2, 'Pemilah Andal', 'Pilah bahan campuran di Area Pilah', Math.floor(st.pilah_g / 1000), [10, 50, 200, 500], 'kg'],
+    ['kompos', 3, 'Penyubur Tanah', 'Buat kompos', st.kompos, [1, 10, 40, 100], 'kali'],
+    ['panen', 4, 'Panen Perdana', 'Panen sayur dari kebun', st.panen, [1, 10, 50, 150], 'kali'],
+    ['saudagar', 5, 'Saudagar Hijau', s.economy_mode === 'realistic_v1' ? 'Raih laba operasi kumulatif' : 'Kumpulkan Gaia Coin', Math.max(0, saudagarVal), [2000, 25000, 150000, 1000000], 'GC'],
+    ['sungai', 6, 'Penjaga Sungai', 'Bersihkan sampah di tepi/aliran sungai', st.sungai + st.sungai_apung, [5, 25, 100, 300], 'kali'],
+    ['petani', 7, 'Petani Kota', 'Miliki petak tanam tambahan dan pot tanam', (s.petak ?? []).length + nPot, [1, 3, 6, 12], 'petak/pot'],
+    ['bersih', 8, 'Lahan Bersih', 'Bersihkan halaman, lalu jaga hari kerja bersih', hari, [0, 3, 10, 30], 'hari'],
   ];
-  return data.map(([id, ik, judul, desk, n, target]) => ({
-    id, ikon: `badges_${ik}.webp`, judul, desk, nilai: Math.min(n, target), target, ok: n >= target,
-  }));
+  const simpan: Record<string, number> = s.lencana_level ?? {};
+  return data.map(([id, ik, judul, desk, n, target, satuan]) => {
+    let lvl = 0;
+    for (let i = 0; i < 4; i++) {
+      const ok = id === 'bersih' && i === 0 ? yardBersih >= TITIK_DALAM.length || hari >= 1 : n >= target[i];
+      if (ok) lvl = i + 1;
+      else break;
+    }
+    const level = Math.max(lvl, Math.trunc(simpan[id] ?? 0));
+    const maks = level >= 4;
+    const tIdx = Math.min(level, 3);
+    const nilaiNext = id === 'bersih' && tIdx === 0 ? yardBersih : n;
+    const targetNext = id === 'bersih' && tIdx === 0 ? TITIK_DALAM.length : target[tIdx];
+    const tingkat = LENCANA_TINGKAT.map((L, i) => ({ nama: L.nama, warna: L.warna, target: id === 'bersih' && i === 0 ? 'halaman bersih' : target[i], hadiah_gc: L.hadiah_gc }));
+    const descNext = maks ? `${desk}. Semua tingkat tercapai!`
+      : id === 'bersih' && tIdx === 0 ? 'Bersihkan semua sampah di halaman lahanmu.'
+        : `${desk}: ${fmtId(targetNext)} ${satuan} untuk ${LENCANA_TINGKAT[tIdx].nama}.`;
+    return {
+      id, ikon: `badges_${ik}.webp`, judul, desk: descNext, nilai: Math.min(nilaiNext, targetNext), target: targetNext, ok: level >= 1,
+      level, level_nama: level ? LENCANA_TINGKAT[level - 1].nama : '', level_warna: level ? LENCANA_TINGKAT[level - 1].warna : '', maks, satuan, tingkat, _lvl: lvl,
+    };
+  });
 }
 
 export function autoKlaim(s: GameState, kini: number): string[] {
@@ -1214,13 +1293,25 @@ export function autoKlaim(s: GameState, kini: number): string[] {
   for (const p of daftarPr(s).filter(x => x.can_claim && !x.claimed)) {
     pesan.push(aksi(s, { aksi: 'klaim_pr', id: p.id }, kini));
   }
-  const ok = daftarPencapaian(s).filter(p => p.ok);
-  if (!('lencana_dapat' in s)) s.lencana_dapat = ok.map(p => p.id);
-  for (const p of ok) {
-    if (!s.lencana_dapat.includes(p.id)) {
-      s.lencana_dapat.push(p.id);
-      pushCelebration(s, 'badge', `Lencana: ${p.judul}`, p.desk, 3, kini, p.ikon);
-      pesan.push(`Lencana ${p.judul} didapat!`);
+  const daftar = daftarPencapaian(s);
+  if (!('lencana_dapat' in s)) s.lencana_dapat = daftar.filter(p => p.ok).map(p => p.id);
+  if (!('lencana_level' in s)) {   // v13 migrasi: lencana lama = Perunggu; tingkat di atasnya naik (dengan hadiah) lewat jalur biasa
+    s.lencana_level = Object.fromEntries((s.lencana_dapat as string[]).map(id => [id, 1]));
+  }
+  for (const p of daftar) {
+    let lama = Math.trunc(s.lencana_level[p.id] ?? 0);
+    while (p._lvl > lama) {
+      lama += 1;
+      const L = LENCANA_TINGKAT[lama - 1];
+      s.lencana_level[p.id] = lama;
+      if (!s.lencana_dapat.includes(p.id)) s.lencana_dapat.push(p.id);
+      if (L.hadiah_gc) {
+        s.koin += L.hadiah_gc;
+        s.wallet.grant_gc += L.hadiah_gc;
+      }
+      const hadiah = L.hadiah_gc ? ` (+${fmtId(L.hadiah_gc)} GC)` : '';
+      pushCelebration(s, 'badge', `Lencana: ${p.judul} · ${L.nama}`, `Tingkat ${L.nama} tercapai${hadiah}.`, 3, kini, p.ikon);
+      pesan.push(`Lencana ${p.judul} naik ke ${L.nama}!${hadiah}`);
     }
   }
   return pesan;
@@ -1263,11 +1354,13 @@ function aksiBenda(s: GameState, nama: string, payload: GameState, kini: number)
     }
     perlu((s.benda ?? []).length < 40, 'Lahan sudah penuh dengan benda (maksimal 40).');
     let pos: [number, number] | null;
+    const keLuas = payload.zona === 'perluasan';
+    perlu(!keLuas || (payload.x != null && payload.y != null), 'Pilih titik di kavling Lahan Perluasan.');
     if (payload.x !== undefined && payload.x !== null && payload.y !== undefined && payload.y !== null) {
       const px = Math.round(Number(payload.x));
       const py = Math.round(Number(payload.y));
       perlu(Number.isFinite(px) && Number.isFinite(py), 'Posisi tidak valid.');
-      const alasan = cekPosisiBenda(s, null, px, py, r);
+      const alasan = keLuas ? cekPosisiPerluasan(s, null, px, py, r) : cekPosisiBenda(s, null, px, py, r);
       perlu(alasan === null, alasan ?? '');
       pos = [px, py];
     } else {
@@ -1278,6 +1371,7 @@ function aksiBenda(s: GameState, nama: string, payload: GameState, kini: number)
     else s.kreasi[k] -= 1;
     s.benda_seq = (s.benda_seq ?? 0) + 1;
     const b: GameState = { uid: `b${s.benda_seq}`, jenis: k, pos };
+    if (keLuas) b.zona = 'perluasan';
     if (k === 'pot') Object.assign(b, { ditanam: false, tanaman_id: '', detik: 0.0, detik_total: 0.0 });
     s.benda = s.benda ?? [];
     s.benda.push(b);
@@ -1292,13 +1386,22 @@ function aksiBenda(s: GameState, nama: string, payload: GameState, kini: number)
   const label = b.jenis === 'pot' ? 'Pot' : KREASI[b.jenis].nama;
 
   if (nama === 'pindah_benda') {
+    if (payload.zona === 'lahan' && (payload.x == null || payload.y == null)) {
+      const auto = cariPosisiBenda(s, rBenda(b));
+      perlu(auto !== null, 'Lahan utama penuh. Simpan atau pindahkan benda lain dulu.');
+      [payload.x, payload.y] = auto;
+    }
     const x = Math.round(Number(payload.x));
     const y = Math.round(Number(payload.y));
     perlu(Number.isFinite(x) && Number.isFinite(y), 'Posisi tidak valid.');
-    const alasan = cekPosisiBenda(s, uid, x, y, rBenda(b));
+    const zona = payload.zona === 'perluasan' || payload.zona === 'lahan' ? payload.zona : diPerluasan(b) ? 'perluasan' : 'lahan';
+    const alasan = zona === 'perluasan' ? cekPosisiPerluasan(s, uid, x, y, rBenda(b)) : cekPosisiBenda(s, uid, x, y, rBenda(b));
     perlu(alasan === null, alasan ?? '');
+    const pindahZona = zona !== (diPerluasan(b) ? 'perluasan' : 'lahan');
     b.pos = [x, y];
-    return `${label} dipindahkan.`;
+    if (zona === 'perluasan') b.zona = 'perluasan';
+    else delete b.zona;
+    return pindahZona ? `${label} dipindahkan ke ${zona === 'perluasan' ? 'Lahan Perluasan' : 'lahan utama'}.` : `${label} dipindahkan.`;
   }
 
   if (nama === 'simpan_benda') {
@@ -2011,6 +2114,7 @@ export function aksi(s: GameState, payload: GameState, kini: number, cfg: Runtim
     inst.slot = null;
     inst.pos = pos;
     delete inst.disimpan;
+    delete inst.zona;
     return 'Alat ditempatkan di lahan. Seret untuk mengatur posisinya.';
   }
 
@@ -2029,16 +2133,26 @@ export function aksi(s: GameState, payload: GameState, kini: number, cfg: Runtim
     const inst = s.machines_owned.find((m: GameState) => m.uid === uid);
     perlu(inst !== undefined, 'Alat tidak ditemukan.');
     perlu(!MESIN_TIDAK_DIPASANG.has(inst.canonical_id), 'Gerobak adalah alat angkut bergerak, tidak dipasang di lahan.');
+    if (payload.zona === 'lahan' && (payload.x == null || payload.y == null)) {
+      const auto = cariPosisiBebas(s, uid, inst.canonical_id);
+      perlu(auto !== null, 'Lahan utama penuh. Simpan atau jual alat lain dahulu.');
+      [payload.x, payload.y] = auto;
+    }
     const x = Math.round(Number(payload.x));
     const y = Math.round(Number(payload.y));
     perlu(Number.isFinite(x) && Number.isFinite(y), 'Posisi tidak valid.');
-    const alasan = cekPosisi(s, uid, inst.canonical_id, x, y);
+    const zona = payload.zona === 'perluasan' || payload.zona === 'lahan' ? payload.zona : diPerluasan(inst) && inst.pos ? 'perluasan' : 'lahan';
+    const alasan = zona === 'perluasan' ? cekPosisiPerluasan(s, uid, x, y, jejakMesin(inst.canonical_id)) : cekPosisi(s, uid, inst.canonical_id, x, y);
     perlu(alasan === null, alasan ?? '');
+    const pindahZona = zona !== (diPerluasan(inst) && inst.pos ? 'perluasan' : 'lahan');
     inst.slot = null;
     inst.pos = [x, y];
     inst.dipindah_pemain = true;
     delete inst.disimpan;
-    return `${getMachine(inst.canonical_id)?.nama ?? 'Alat'} dipindahkan.`;
+    if (zona === 'perluasan') inst.zona = 'perluasan';
+    else delete inst.zona;
+    const nmAlat = getMachine(inst.canonical_id)?.nama ?? 'Alat';
+    return pindahZona ? `${nmAlat} dipindahkan ke ${zona === 'perluasan' ? 'Lahan Perluasan' : 'lahan utama'} (tetap bekerja).` : `${nmAlat} dipindahkan.`;
   }
 
   if (nama === 'lepas_mesin') {
@@ -2048,6 +2162,7 @@ export function aksi(s: GameState, payload: GameState, kini: number, cfg: Runtim
     perlu(posisiMesin(inst) !== null, 'Alat ini sudah tersimpan di gudang.');
     inst.slot = null;
     delete inst.pos;
+    delete inst.zona;
     inst.disimpan = true;
     return 'Alat diangkat dari lahan dan disimpan di gudang.';
   }
@@ -2065,7 +2180,7 @@ export function aksi(s: GameState, payload: GameState, kini: number, cfg: Runtim
     const dailyDemand = Number((crop as Record<string, unknown>).daily_demand_g ?? 5000);
     const remDemand = Math.max(0, dailyDemand - soldToday);
     perlu(remDemand >= qtyG, `Permintaan harian NPC untuk ${crop.nama} tersisa ${remDemand} g hari ini (anti-inflasi).`);
-    const baseGc = Math.max(1, Math.floor((crop.gc_per_kg * qtyG) / 1000));
+    const baseGc = hargaKarma(s, Math.max(1, Math.floor((crop.gc_per_kg * qtyG) / 1000)));
     let bonusGc = 0;
     if (s.rare_boost && kini < s.rare_boost.expires_at) {
       if (s.rare_boost_day !== wibDay) { s.rare_boost_day = wibDay; s.rare_boost_today_gc = 0; }
@@ -2086,7 +2201,7 @@ export function aksi(s: GameState, payload: GameState, kini: number, cfg: Runtim
     catatJualProduksi(s);
     s.pernah_jual = true;
     updateWealthAndMilestones(s, kini);
-    return `Menjual ${qtyG} g ${crop.nama} (+${fmtId(baseGc)} GC${bonusGc ? ` + ${fmtId(bonusGc)} GC bonus langka` : ''}).`;
+    return `Menjual ${qtyG} g ${crop.nama} (+${fmtId(baseGc)} GC${bonusGc ? ` + ${fmtId(bonusGc)} GC bonus langka` : ''}).${catatanKarma(s)}`;
   }
 
   if (nama.startsWith('jual_')) {
@@ -2112,6 +2227,7 @@ export function aksi(s: GameState, payload: GameState, kini: number, cfg: Runtim
     const [kunci, minG, hargaDasar] = HARGA_PRODUK_REALISTIS[barang];
     let harga = Math.round(hargaDasar * cfg.price_multiplier);
     if (alatAktif(s)['MCH-003']) harga += Math.floor((harga * TIMBANGAN_BONUS_PCT) / 100);
+    harga = hargaKarma(s, harga);
     perlu(s[kunci] >= minG, `Perlu minimal ${minG} g untuk menjual ${barang}.`);
     let bonusGc = 0;
     if (s.rare_boost && kini < s.rare_boost.expires_at) {
@@ -2135,7 +2251,7 @@ export function aksi(s: GameState, payload: GameState, kini: number, cfg: Runtim
     catatJualProduksi(s);
     s.pernah_jual = true;
     updateWealthAndMilestones(s, kini);
-    return `Penjualan ${minG} g ${barang} berhasil (+${fmtId(harga)} GC${bonusGc ? ` + ${fmtId(bonusGc)} GC bonus` : ''}).${eventGc ? ` 🎉 Bonus event Mitra Hijau +${evPct}%.` : ''}`;
+    return `Penjualan ${minG} g ${barang} berhasil (+${fmtId(harga)} GC${bonusGc ? ` + ${fmtId(bonusGc)} GC bonus` : ''}).${eventGc ? ` 🎉 Bonus event Mitra Hijau +${evPct}%.` : ''}${catatanKarma(s)}`;
   }
 
   // ---- Claim GT / PR / Sandbox Top-Up
@@ -2145,7 +2261,10 @@ export function aksi(s: GameState, payload: GameState, kini: number, cfg: Runtim
     perlu(item !== undefined, 'Misi tier tidak dikenal.');
     perlu(!item.claimed, `Tier ${item.tier} sudah pernah diklaim.`);
     perlu(item.can_claim, `Syarat tier ${item.tier} belum terpenuhi atau tier sebelumnya belum diklaim.`);
+    const kavLama = kavlingTerbuka(s);
     s.gt_claimed.push(gid);
+    const kavBaru = kavlingTerbuka(s) > kavLama;
+    if (kavBaru) pushCelebration(s, 'lahan', `Kavling ${KAVLING[kavlingTerbuka(s) - 1].id} terbuka!`, 'Lahan Perluasan bertambah: padang rumput kosong siap kamu bangun, tata, dan isi alat atau benda.', 3, kini);
     s.tier = item.tier;
     s.tier_idx = Math.trunc(Number(gid.slice(2))) - 1;
     if (item.grant_gc > 0) {
@@ -2156,7 +2275,7 @@ export function aksi(s: GameState, payload: GameState, kini: number, cfg: Runtim
     pushCelebration(s, gid === 'GT09' ? 'god' : 'tier', `Naik Tier: ${item.tier}`, gid === 'GT09' ? 'Gaia mengakuimu sebagai penjaga tertinggi Bumi.' : item.desc, prio, kini);
     updateWealthAndMilestones(s, kini);
     const hibah = item.grant_gc > 0 ? ` (+${fmtId(item.grant_gc)} GC hibah sekali)` : '';
-    return `Selamat! Tier ${item.tier} tercapai${hibah}.`;
+    return `Selamat! Tier ${item.tier} tercapai${hibah}.${kavBaru ? ' 🏞️ Kavling baru terbuka di Lahan Perluasan!' : ''}`;
   }
 
   if (nama === 'klaim_pr') {
@@ -2256,6 +2375,10 @@ export function metaStatis(): Record<string, unknown> {
     info_sampah: infoSampah,
     sandbox_packages: SANDBOX_TOPUP_PACKAGES,
     catalog_stats: loadSeed().stats,
+    karma_tingkat_semua: KARMA_TINGKAT,
+    lencana_tingkat: LENCANA_TINGKAT,
+    kavling: KAVLING,
+    perluasan_ukuran: [PERLUASAN_W, PERLUASAN_H],
   };
   return _metaStatisCache;
 }
@@ -2284,6 +2407,7 @@ export function ringkasanEkstra(s: GameState, kini: number, cfg: RuntimeConfig =
   for (const [k, v] of Object.entries(HARGA_PRODUK_REALISTIS)) {
     let h = Math.round(v[2] * cfg.price_multiplier);
     if (adaTimb) h += Math.floor((h * TIMBANGAN_BONUS_PCT) / 100);
+    h = hargaKarma(s, h);
     h += Math.floor((h * evPct) / 100);
     hargaProd[k] = { min_g: v[1], gc: h };
   }
@@ -2295,12 +2419,14 @@ export function ringkasanEkstra(s: GameState, kini: number, cfg: RuntimeConfig =
       const crop = getCrop(cid);
       if (crop) {
         const dailyDemand = Number((crop as Record<string, unknown>).daily_demand_g ?? 5000);
-        hargaPanen[cid] = [Math.max(1, Math.floor((crop.gc_per_kg * gr) / 1000)), Math.max(0, dailyDemand - (soldDay[cid] ?? 0))];
+        hargaPanen[cid] = [hargaKarma(s, Math.max(1, Math.floor((crop.gc_per_kg * gr) / 1000))), Math.max(0, dailyDemand - (soldDay[cid] ?? 0))];
       }
     }
   }
   return {
     karma_sumber: sumberKarma(s),
+    karma_tingkat: tingkatKarma(s),
+    kavling_terbuka: kavlingTerbuka(s),
     banjir: (s.hilir ?? []).length >= BANJIR_AMBANG,
     banjir_ambang: BANJIR_AMBANG,
     gudang_terpakai_g: terpakai,

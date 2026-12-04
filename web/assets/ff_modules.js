@@ -132,6 +132,12 @@
   const lbState = { board: 'poin_hijau', data: null };
   const adminState = { data: null };
   const fbState = { data: null };
+  const fbKirim = { kat: 'saran', subjek: '', isi: '', terkirim: 0 };   // compose draft survives re-renders
+  // admin inbox: which messages were opened (kept on this device; no database change needed)
+  const KOTAK_KEY = 'tn_admin_dibaca';
+  const dibaca = new Set((() => { try { return JSON.parse(localStorage.getItem(KOTAK_KEY) || '[]'); } catch (e) { return []; } })());
+  const tandaiDibaca = id => { dibaca.add(id); try { localStorage.setItem(KOTAK_KEY, JSON.stringify([...dibaca].slice(-500))); } catch (e) {} };
+  const admBuka = { id: null };
 
   let catReq = 0;
   async function loadCatalog() {
@@ -227,6 +233,8 @@
   }
   // ---- Gaia Coin for donors (manual): the owner checks the donation in Mayar, then grants GC here
   const don = { data: null };
+  // form values live here so a re-render of the admin sheet (lists loading) never wipes what the admin typed
+  const dg = { akun: '', gc: '', cat: '', saran: [], pilih: null, yakin: false, cariT: null };
   async function loadDonasi() {
     const r = await fetch('/admin/beri_gc', { credentials: 'same-origin' });
     don.data = r.ok ? (await r.json()).items : [];
@@ -237,12 +245,38 @@
     const inp = 'background:#0b1d14;border:1px solid #4d7a5c;border-radius:8px;padding:6px;width:100%;color:#fff';
     return `<h4 class="sh-sub">🎁 Beri GC untuk Donatur</h4>
       <p class="sh-note">Cek dulu donasi yang masuk di dasbor Mayar, lalu beri GC ke akun game donatur. GC donasi tidak memberi XP/lencana/Chosen dan akun keluar dari jalur Self-Made. Pemain langsung mendapat ucapan terima kasih di game.</p>
-      <div class="card-box"><input id="dgAkun" maxlength="254" placeholder="Nama pengguna atau email akun game donatur" style="${inp}">
-        <input id="dgGc" type="number" min="1" step="1000" placeholder="Jumlah GC" style="${inp}">
-        <input id="dgCat" maxlength="120" placeholder="Catatan, mis. ID transaksi Mayar (opsional)" style="${inp}">
-        <button type="button" class="act hint" id="dgKirim">🎁 Beri GC</button></div>
+      <div class="card-box dg-form">
+        <label class="dg-lbl">1 · Penerima</label>
+        <input id="dgAkun" maxlength="254" placeholder="Ketik nama pengguna, email, atau nama di game…" autocomplete="off" value="${esc(dg.akun)}" style="${inp}">
+        <div id="dgSaran" class="dg-saran">${saranDg()}</div>
+        <label class="dg-lbl">2 · Jumlah GC</label>
+        <div class="dg-chips">${[10000, 25000, 50000, 100000, 250000].map(v => `<button type="button" data-dggc="${v}" class="${Number(dg.gc) === v ? 'on' : ''}">${v.toLocaleString('id-ID')}</button>`).join('')}</div>
+        <input id="dgGc" type="number" min="1" step="1000" placeholder="atau ketik jumlah GC" value="${esc(dg.gc)}" style="${inp}">
+        <label class="dg-lbl">3 · Catatan (opsional)</label>
+        <input id="dgCat" maxlength="120" placeholder="mis. ID transaksi Mayar" value="${esc(dg.cat)}" style="${inp}">
+        <button type="button" class="act ${dg.yakin ? 'warn' : 'hint'}" id="dgKirim">${dg.yakin && dg.pilih ? `⚠️ Kirim ${Number(dg.gc).toLocaleString('id-ID')} GC ke ${esc(dg.pilih.username)}? Ketuk lagi` : '🎁 Beri GC'}</button></div>
       ${don.data.length ? `<div class="grid">${don.data.map(x => `<div class="card-box"><b>${esc(x.username)} · +${Number(x.gc).toLocaleString('id-ID')} GC</b><small>${x.catatan ? esc(x.catatan) + ' · ' : ''}oleh ${esc(x.oleh)} · ${tglPendek(x.waktu)}</small></div>`).join('')}</div>` : '<p class="sh-note">Belum ada pemberian GC donasi.</p>'}`;
   }
+  function saranDg() {
+    if (dg.pilih) return `<div class="dg-terpilih">✅ <b>${esc(dg.pilih.username)}</b><small>${esc(dg.pilih.nama || '-')} · ${esc(dg.pilih.tier || '')} · saldo ${Number(dg.pilih.koin || 0).toLocaleString('id-ID')} GC</small><button type="button" data-dgganti="1">Ganti</button></div>`;
+    if (dg.akun.trim().length < 2) return '<small class="dg-hint">Ketik minimal 2 huruf, lalu pilih akun dari daftar.</small>';
+    if (!dg.saran.length) return '<small class="dg-hint">Tidak ada akun yang cocok.</small>';
+    return dg.saran.map((x, i) => `<button type="button" class="dg-opsi" data-dgpilih="${i}"><b>${esc(x.username)}</b><small>${esc(x.nama || '-')} · ${esc(x.email || '')}</small></button>`).join('');
+  }
+  function segarkanSaranDg() { const box = document.getElementById('dgSaran'); if (box) box.innerHTML = saranDg(); }
+  async function cariAkunDg() {
+    const q = dg.akun.trim();
+    if (q.length < 2) { dg.saran = []; segarkanSaranDg(); return; }
+    const r = await fetch('/admin/cari_akun?q=' + encodeURIComponent(q), { credentials: 'same-origin' });
+    dg.saran = r.ok ? (await r.json()).items || [] : [];
+    if (dg.akun.trim() === q) segarkanSaranDg();
+  }
+  document.addEventListener('input', e => {
+    const id = e.target.id;
+    if (id === 'dgAkun') { dg.akun = e.target.value; dg.pilih = null; dg.yakin = false; clearTimeout(dg.cariT); dg.cariT = setTimeout(cariAkunDg, 250); segarkanSaranDg(); }
+    if (id === 'dgGc') { dg.gc = e.target.value; dg.yakin = false; }
+    if (id === 'dgCat') dg.cat = e.target.value;
+  });
   // ---- Sponsored bonus events (framework)
   const evt = { adm: null, pub: null, t: 0 };
   async function loadEventAdmin() {
@@ -673,8 +707,8 @@
               const wi = meta.waktu_info || {};
               const malam = !(wi.faktor_surya > 0);
               if (!wi.surya_terpasang_w && !wi.hidro_terpasang_w) return '<small>Belum ada panel surya/mikrohidro. Beli Solar Kit di Pasar → Katalog, lalu baterai terisi sendiri di siang hari.</small>';
-              return `<small>${malam ? '🌙 Malam (WIB): panel surya istirahat' : '☀️ Siang (WIB): panel surya mengisi'} · daya kini ±${(wi.daya_kini_w || 0).toLocaleString('id-ID')} W dari ${((wi.surya_terpasang_w || 0) + (wi.hidro_terpasang_w || 0)).toLocaleString('id-ID')} W terpasang</small>
-                <small>Waktu nyata: matahari terbit 06.00, terbenam 18.00 WIB; ±5 jam puncak per hari${wi.hidro_terpasang_w ? '; mikrohidro mengalir 24 jam' : ''}.</small>`;
+              return `<small>${malam ? '🌙 Malam: panel surya istirahat' : '☀️ Siang: panel surya mengisi'} · daya kini ±${(wi.daya_kini_w || 0).toLocaleString('id-ID')} W dari ${((wi.surya_terpasang_w || 0) + (wi.hidro_terpasang_w || 0)).toLocaleString('id-ID')} W terpasang</small>
+                <small>Matahari terbit 06.00, terbenam 18.00${wi.hidro_terpasang_w ? '; mikrohidro mengalir 24 jam' : ''}.</small>`;
             })()}
             <small>Rugi baterai tercatat: ${en.battery_loss_wh} Wh (10% round-trip)</small>
             <button class="act" data-a="jalankan_energi" data-sumber="renewable">Salurkan Listrik Terbarukan<small>Hitung provenance tanpa kredit ganda</small></button>
@@ -876,7 +910,8 @@
 
     if (mode === 'karma') {   // Evaluasi setelah deploy 4 #3: what Karma is and how to keep it low
       const k = Number(s.karma || 0), src = meta.karma_sumber || [];
-      const lv = k < 10 ? ['🌿', 'Bersih', '#5aa04a'] : k < 25 ? ['🍃', 'Ringan', '#9ac43a'] : k < 50 ? ['⚠️', 'Waspada', '#e0b030'] : k < 75 ? ['🔶', 'Berat', '#e07a30'] : ['🔴', 'Kritis', '#d9443a'];
+      const KT = meta.karma_tingkat, KS = meta.karma_tingkat_semua || [];
+      const lv = KT ? [KT.ik, KT.nama, KT.warna] : k < 10 ? ['🌿', 'Bersih', '#5aa04a'] : k < 25 ? ['🍃', 'Ringan', '#9ac43a'] : k < 50 ? ['⚠️', 'Waspada', '#e0b030'] : k < 75 ? ['🔶', 'Berat', '#e07a30'] : ['🔴', 'Kritis', '#d9443a'];
       const tr = (meta.karma_turun || {});
       return `<div class="sh-head">${back}<h3>☯️ Karma Bumi</h3>${closeBtn}</div>
         <div class="card-box" style="display:flex;align-items:center;gap:14px">
@@ -885,6 +920,9 @@
             <div class="kbar"><i style="width:${Math.min(100, k)}%;background:${lv[2]}"></i><span style="left:25%"></span><span style="left:50%"></span><span style="left:75%"></span></div>
             <small>Makin <b>rendah</b> makin baik. Gaia memperhatikannya.</small></div>
         </div>
+        ${KS.length ? `<h4 class="sh-sub">⚖️ Akibat karma pada permainanmu</h4>
+        <div style="overflow-x:auto"><table class="tbl"><tr><th>Tingkat</th><th>Karma</th><th>Harga jual</th><th>Tenaga pulih</th><th>Suasana</th></tr>
+        ${KS.map((t, i) => `<tr${KT && KT.id === t.id ? ' style="background:rgba(255,224,102,.16);font-weight:700"' : ''}><td>${t.ik} ${esc(t.nama)}${KT && KT.id === t.id ? ' (kamu)' : ''}</td><td>${t.min}–${KS[i + 1] ? KS[i + 1].min - 1 : 100}%</td><td style="color:${t.harga_pct > 0 ? '#7bd88f' : t.harga_pct < 0 ? '#ff9a8a' : 'inherit'}">${t.harga_pct > 0 ? '+' : ''}${t.harga_pct}%</td><td>+1% tiap ${String(t.pulih_detik / 60).replace('.', ',')} mnt</td><td><small>${esc(t.desk)}</small></td></tr>`).join('')}</table></div>` : ''}
         <p class="sh-note"><b>Apa itu karma?</b> Karma adalah beban yang kamu tinggalkan pada Bumi: sampah yang dibiarkan bocor ke alam. Karma mulai dari 0% dan <b>hanya naik saat kamu sedang bermain</b>; tidak bertambah ketika kamu offline.</p>
         <h4 class="sh-sub">📈 Yang sedang menaikkan karma</h4>
         ${src.length ? `<div class="grid">${src.map(x => `<div class="card-box"><b>${esc(x.teks)}</b><small>+${String(x.per_jam).replace('.', ',')}% per jam bermain</small></div>`).join('')}</div>` : '<p class="sh-note">✅ Tidak ada. Lahan dan sungaimu terjaga, karma tidak bertambah.</p>'}
@@ -926,18 +964,34 @@
           <button class="act warn" data-a="sandbox_topup" data-sku="${esc(p.sku)}">Uji Kredit Sandbox</button></div>`).join('')}</div>`;
     }
 
-    if (mode === 'dukung') {
+    if (mode === 'dukung') {   // donation page shown to players (5 Dec 2026: friendlier tiers + clear steps)
       const u = meta.support_urls || {};
+      const TINGKAT = [
+        ['🌱', 'Bibit', 'Sapaan kecil yang berarti besar'],
+        ['🌿', 'Tunas', 'Bantu Terra Granuma terus tumbuh'],
+        ['🌳', 'Pohon', 'Paling banyak dipilih donatur'],
+        ['🌏', 'Hutan', 'Penjaga bumi sejati'],
+      ];
+      const kartu = (u.donasi || []).map((d, i) => { const [ik, nm, ket] = TINGKAT[Math.min(i, TINGKAT.length - 1)];
+        return `<a class="dn-kartu ${i === 2 ? 'pop' : ''}" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">
+          ${i === 2 ? '<span class="dn-pita">⭐ Favorit</span>' : ''}<span class="dn-ik">${ik}</span><b class="dn-nm">${nm}</b>
+          <span class="dn-rp">Rp ${Number(d.idr).toLocaleString('id-ID')}</span><small>${ket}</small><span class="dn-cta">Dukung ➜</span></a>`; }).join('');
       return `<div class="sh-head">${back}<h3>💚 Dukung TERRA GRANUMA</h3>${closeBtn}</div>
-        <p class="sh-note">Dukungan bersifat sukarela. Donatur mendapat <b>Gaia Coin</b> sebagai ucapan terima kasih; donasi tidak memberi XP, lencana, atau status Gaia's Chosen. Saat ini GC tidak bernilai uang (lihat <a href="/kebijakan" target="_blank" rel="noopener">Syarat &amp; Privasi</a>).</p>
-        <div class="grid">
-          <div class="card-box"><b>Apresiasi / Donasi</b><small>Pilih nominal; pembayaran lewat Mayar di luar game. Pakai <b>email yang sama dengan akun game</b>-mu agar GC terima kasih bisa dikirim (dikirim manual oleh admin).</small>
-            <div style="display:flex;flex-wrap:wrap;gap:6px">${(u.donasi || []).map(d => `<a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer"><button class="act">Rp ${Number(d.idr).toLocaleString('id-ID')}</button></a>`).join('')}
-            ${u.support_url ? `<a href="${esc(u.support_url)}" target="_blank" rel="noopener noreferrer"><button class="act">Nominal lain</button></a>` : ''}
-            ${!(u.donasi || []).length && !u.support_url ? '<button class="act" disabled>Segera Hadir (tautan belum diatur)</button>' : ''}</div></div>
-          <div class="card-box"><b>Kemitraan &amp; Sponsor Edukasi</b><small>Label sponsor wajib jelas; sponsor tidak pernah memengaruhi fakta edukasi atau peringkat.</small>
-            ${u.sponsor_contact_url ? `<a href="${esc(u.sponsor_contact_url)}" target="_blank" rel="noopener noreferrer"><button class="act">Hubungi Sponsor</button></a>` : '<button class="act" disabled>Segera Hadir (kontak belum diatur)</button>'}</div>
-        </div>`;
+        <div class="dn-hero"><div class="dn-daun" aria-hidden="true">🌍</div>
+          <div><h4>Bantu kami menjaga bumi digital ini tetap hidup</h4>
+          <p>Terra Granuma gratis dimainkan. Dukunganmu membantu biaya server dan pengembangan konten edukasi pengelolaan sampah.</p></div></div>
+        ${kartu ? `<div class="dn-grid">${kartu}</div>` : ''}
+        ${u.support_url ? `<a class="dn-lain" href="${esc(u.support_url)}" target="_blank" rel="noopener noreferrer">💝 Nominal lain, sesuai keinginanmu ➜</a>` : ''}
+        ${!kartu && !u.support_url ? '<button class="act" disabled>Segera Hadir (tautan belum diatur)</button>' : ''}
+        <div class="dn-langkah">
+          <div><span>1</span><b>Pilih nominal</b><small>Halaman pembayaran Mayar terbuka di tab baru</small></div>
+          <div><span>2</span><b>Bayar dengan mudah</b><small>QRIS, e-wallet, atau transfer bank</small></div>
+          <div><span>3</span><b>Terima Gaia Coin</b><small>Admin mengirim GC terima kasih ke akunmu</small></div>
+        </div>
+        <p class="dn-penting">📧 Saat membayar, pakai <b>email yang sama dengan akun game</b>-mu agar GC terima kasih bisa dikirim ke akun yang tepat.</p>
+        <p class="sh-note">Dukungan bersifat sukarela. GC terima kasih tidak memberi XP, lencana, atau status Gaia's Chosen, dan tidak bernilai uang (lihat <a href="/kebijakan" target="_blank" rel="noopener">Syarat &amp; Privasi</a>).</p>
+        <div class="card-box"><b>🤝 Kemitraan &amp; Sponsor Edukasi</b><small>Label sponsor wajib jelas; sponsor tidak pernah memengaruhi fakta edukasi atau peringkat.</small>
+          ${u.sponsor_contact_url ? `<a href="${esc(u.sponsor_contact_url)}" target="_blank" rel="noopener noreferrer"><button class="act">Hubungi Sponsor</button></a>` : '<button class="act" disabled>Segera Hadir (kontak belum diatur)</button>'}</div>`;
     }
 
     if (mode === 'sponsor') {
@@ -969,9 +1023,19 @@
       if (d && d.is_admin && !admFb.data) loadAdminFeedback();
       const fb = (admFb.data && admFb.data.items) || [];
       const tgl = t => new Date(t * 1000).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-      const kotakMasukan = `<h4 class="sh-sub">💬 Kotak Masukan Pemain (${admFb.data ? admFb.data.total : '…'})</h4>
-        ${fb.length ? `<div class="grid">${fb.map(x => `<div class="card-box"><b>[${esc(x.category)}] ${'★'.repeat(x.rating || 0)}</b><small>${esc(x.username)} · ${tgl(x.created_at)}</small><p style="margin:0;white-space:pre-wrap">${esc(x.message)}</p>
-          <button type="button" class="act ${admFb.yakin === x.id ? 'warn' : ''}" data-fbhapus="${x.id}">${admFb.yakin === x.id ? '⚠️ Yakin hapus? Ketuk lagi' : '🗑️ Hapus'}</button></div>`).join('')}</div>` : '<p class="sh-note">Belum ada masukan.</p>'}`;
+      const pisah = x => { const m = /^Perihal: (.*)\n([\s\S]*)$/.exec(x.message || ''); return m ? [m[1], m[2]] : ['', x.message || '']; };
+      const KAT_IK = { saran: '💡', bug: '🐞', ekonomi: '💰', edukasi: '📚', lain: '✉️', umum: '✉️' };
+      const belum = fb.filter(x => !dibaca.has(x.id)).length;
+      const kotakMasukan = `<h4 class="sh-sub">📥 Kotak Masuk Pemain (${admFb.data ? admFb.data.total : '…'})${belum ? ` <span class="kotak-baru">${belum} belum dibaca</span>` : ''}</h4>
+        ${fb.length ? `<div class="kotak">${fb.map(x => { const [per, isi] = pisah(x), buka = admBuka.id === x.id, baru = !dibaca.has(x.id);
+          return `<div class="kotak-item ${baru ? 'baru' : ''} ${buka ? 'buka' : ''}">
+            <button type="button" class="kotak-kepala" data-surat="${x.id}" aria-expanded="${buka}">
+              <span class="kotak-ik">${KAT_IK[x.category] || '✉️'}</span>
+              <span class="kotak-teks"><b>${esc(per || isi.slice(0, 60) || '(tanpa isi)')}</b><small>dari ${esc(x.username || '?')} · ${esc(x.category)}</small></span>
+              <small class="kotak-tgl">${tgl(x.created_at)}</small></button>
+            ${buka ? `<div class="kotak-isi"><p>${esc(isi)}</p>
+              <button type="button" class="act ${admFb.yakin === x.id ? 'warn' : ''}" data-fbhapus="${x.id}">${admFb.yakin === x.id ? '⚠️ Yakin hapus? Ketuk lagi' : '🗑️ Hapus pesan'}</button></div>` : ''}
+          </div>`; }).join('')}</div>` : '<p class="sh-note">Kotak masuk kosong.</p>'}`;
       return `<div class="sh-head">${back}<h3>🛠️ Admin (Config v${c.version || 1})</h3>${closeBtn}</div>
         <p class="sh-note">Setiap perubahan config dan penghapusan masukan tercatat di audit log; config dapat di-rollback.</p>
         <div class="grid">
@@ -998,16 +1062,24 @@
         ${d && d.audit ? `<h4 class="sh-sub">Audit Log Terbaru</h4>${d.audit.slice(0, 5).map(a => `<small style="display:block;color:var(--muted)">v${a.version} · ${esc(a.actor)} — ${esc(a.reason)}</small>`).join('')}` : ''}`;
     }
 
-    if (mode === 'feedback') {
-      if (!fbState.data) loadFeedback();
-      const items = (fbState.data && fbState.data.items) || [];
-      return `<div class="sh-head">${back}<h3>💬 Masukan &amp; Laporan Bug</h3>${closeBtn}</div>
-        <div class="card-box">
-          <select id="fbCat" style="background:#0b1d14;border:1px solid #4d7a5c;border-radius:8px;padding:6px"><option value="bug">Laporan Bug</option><option value="saran">Saran Gameplay</option><option value="ekonomi">Kalibrasi Ekonomi</option><option value="edukasi">Koreksi Fakta Edukasi</option></select>
-          <textarea id="fbMsg" rows="3" placeholder="Tulis masukanmu di sini…" maxlength="1000" style="width:100%;background:#0b1d14;color:#fff;border:1px solid #4d7a5c;border-radius:8px;padding:8px"></textarea>
-          <button type="button" id="fbSend" class="act">📨 Kirim Masukan</button>
-        </div>
-        ${items.length ? `<h4 class="sh-sub">Riwayat Masukan (${items.length})</h4>${items.slice(0, 5).map(x => `<small style="display:block;margin-bottom:4px">[${esc(x.category)}] ${esc(x.message)}</small>`).join('')}` : ''}`;
+    if (mode === 'feedback') {   // written like an e-mail to the admin; messages are not shown back in a live list
+      const KAT = [['saran', '💡 Saran'], ['bug', '🐞 Laporan bug'], ['ekonomi', '💰 Harga & ekonomi'], ['edukasi', '📚 Koreksi fakta'], ['lain', '✉️ Lainnya']];
+      if (fbKirim.terkirim) {
+        return `<div class="sh-head">${back}<h3>✉️ Kirim Pesan ke Admin</h3>${closeBtn}</div>
+          <div class="surat-ok"><div class="surat-ikon">📨</div><h4>Pesanmu sudah terkirim</h4>
+            <p>Admin akan membacanya di kotak masuk. Terima kasih sudah membantu Terra Granuma jadi lebih baik!</p>
+            <small>No. pesan #${fbKirim.terkirim}</small>
+            <button type="button" class="act hint" data-fbbaru="1">✏️ Tulis pesan lain</button></div>`;
+      }
+      return `<div class="sh-head">${back}<h3>✉️ Kirim Pesan ke Admin</h3>${closeBtn}</div>
+        <div class="surat">
+          <div class="surat-baris"><span>Kepada</span><b>🛠️ Admin Terra Granuma</b></div>
+          <div class="surat-baris"><span>Jenis</span><div class="surat-kat">${KAT.map(([k, t]) => `<button type="button" data-fbkat="${k}" class="${fbKirim.kat === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>
+          <label class="surat-baris"><span>Perihal</span><input id="fbSubjek" maxlength="80" placeholder="Ringkasan singkat (opsional)" value="${esc(fbKirim.subjek)}" autocomplete="off"></label>
+          <textarea id="fbMsg" rows="6" maxlength="1000" placeholder="Tulis pesanmu di sini… Untuk laporan bug, ceritakan apa yang kamu lakukan dan apa yang terjadi.">${esc(fbKirim.isi)}</textarea>
+          <div class="surat-kaki"><small id="fbHitung">${fbKirim.isi.length}/1000</small><button type="button" id="fbSend" class="act hint">📨 Kirim ke Admin</button></div>
+          <small class="surat-catatan">🔒 Pesan hanya dibaca admin, tidak ditampilkan ke pemain lain.</small>
+        </div>`;
     }
 
     return null;
@@ -1027,6 +1099,10 @@
     }
   });
   document.addEventListener('input', e => { if (e.target.id === 'radioVol') radio.setVol(Number(e.target.value)); });
+  document.addEventListener('input', e => {
+    if (e.target.id === 'fbSubjek') fbKirim.subjek = e.target.value;
+    if (e.target.id === 'fbMsg') { fbKirim.isi = e.target.value; const h = document.getElementById('fbHitung'); if (h) h.textContent = `${fbKirim.isi.length}/1000`; }
+  });
   document.addEventListener('click', async e => {
     const b = e.target.closest('button');
     if (!b) return;
@@ -1056,9 +1132,17 @@
     if (b.dataset.cardSize && window.TN_STATE) { cardUI.size = b.dataset.cardSize; window.renderSheet && window.renderSheet(); return; }
     if (b.dataset.cardShare && window.TN_STATE) { shareCardPNG(window.TN_STATE, b.dataset.cardShare); return; }
     if (b.dataset.card && window.TN_STATE) { exportCardPNG(window.TN_STATE, b.dataset.card); return; }
+    if (b.dataset.dgpilih !== undefined) { dg.pilih = dg.saran[Number(b.dataset.dgpilih)] || null; if (dg.pilih) dg.akun = dg.pilih.username; const i = document.getElementById('dgAkun'); if (i) i.value = dg.akun; segarkanSaranDg(); return; }
+    if (b.dataset.dgganti) { dg.pilih = null; dg.yakin = false; segarkanSaranDg(); const i = document.getElementById('dgAkun'); if (i) { i.focus(); i.select(); } return; }
+    if (b.dataset.dggc) { dg.gc = b.dataset.dggc; dg.yakin = false; window.renderSheet && window.renderSheet(); return; }
     if (b.id === 'dgKirim') {
-      const gc = Math.round(Number(document.getElementById('dgGc').value));
-      kirimAdmin('/admin/beri_gc', { akun: document.getElementById('dgAkun').value.trim(), gc, catatan: document.getElementById('dgCat').value }, ok => { if (ok) { document.getElementById('dgAkun').value = ''; document.getElementById('dgGc').value = ''; document.getElementById('dgCat').value = ''; } loadDonasi(); });
+      const st = document.getElementById('status'), gc = Math.round(Number(dg.gc));
+      if (!dg.pilih) { if (st) st.textContent = 'Pilih akun penerima dari daftar saran dulu.'; document.getElementById('dgAkun').focus(); return; }
+      if (!(gc >= 1)) { if (st) st.textContent = 'Isi jumlah GC dulu.'; return; }
+      if (!dg.yakin) { dg.yakin = true; window.renderSheet && window.renderSheet(); return; }   // second tap confirms
+      dg.yakin = false;
+      b.disabled = true;
+      kirimAdmin('/admin/beri_gc', { akun: dg.pilih.username, gc, catatan: dg.cat }, ok => { if (ok) { Object.assign(dg, { akun: '', gc: '', cat: '', saran: [], pilih: null }); ['dgAkun', 'dgGc', 'dgCat'].forEach(i => { const x = document.getElementById(i); if (x) x.value = ''; }); } loadDonasi(); });
       return;
     }
     if (b.id === 'evBuat') {
@@ -1118,13 +1202,20 @@
       }
       return;
     }
+    if (b.dataset.fbkat) { fbKirim.kat = b.dataset.fbkat; window.renderSheet && window.renderSheet(); return; }
+    if (b.dataset.fbbaru) { fbKirim.terkirim = 0; window.renderSheet && window.renderSheet(); return; }
+    if (b.dataset.surat) { const id = Number(b.dataset.surat); admBuka.id = admBuka.id === id ? null : id; tandaiDibaca(id); window.renderSheet && window.renderSheet(); return; }
     if (b.id === 'fbSend') {
-      const msg = (document.getElementById('fbMsg').value || '').trim();
-      const cat = document.getElementById('fbCat').value;
-      const res = await fetch('/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ category: cat, message: msg, rating: 5, consent: true }) });
-      const d = await res.json();
-      if (document.getElementById('status')) document.getElementById('status').textContent = d.pesan || 'Terkirim.';
-      if (res.ok) { document.getElementById('fbMsg').value = ''; loadFeedback(); }
+      const st = document.getElementById('status');
+      const msg = fbKirim.isi.trim();
+      if (msg.length < 3) { if (st) st.textContent = 'Tulis pesan minimal 3 karakter.'; document.getElementById('fbMsg').focus(); return; }
+      b.disabled = true; b.textContent = '⏳ Mengirim…';
+      const res = await fetch('/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ category: fbKirim.kat, subjek: fbKirim.subjek, message: msg, rating: 5, consent: true }) });
+      const d = await res.json().catch(() => ({}));
+      if (st) st.textContent = d.pesan || (res.ok ? 'Terkirim.' : 'Gagal mengirim.');
+      if (res.ok) Object.assign(fbKirim, { subjek: '', isi: '', terkirim: d.no || 1 });
+      else { b.disabled = false; b.textContent = '📨 Kirim ke Admin'; }
+      window.renderSheet && window.renderSheet();
       return;
     }
   });
