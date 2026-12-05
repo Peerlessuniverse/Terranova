@@ -38,6 +38,16 @@ import {
   KARMA_TINGKAT,
   KAVLING,
   KAWASAN_KW_PER_RUMAH,
+  KAWASAN_SYARAT_GC,
+  TRUK_KAP_G,
+  BAK_KAWASAN_KAP_G,
+  SAMPAH_RUMAH_G,
+  TRUK_JAM_BONGKAR,
+  BAK_KAWASAN_POS,
+  TRUK_PARKIR_POS,
+  SAMPAH_RUMAH_FRAKSI,
+  KAWASAN_KARMA_MAKS,
+  KAWASAN_HARI_JAGA,
   KAWASAN_POLI,
   KAWASAN_RUMAH,
   PEMBANGKIT_SAMPAH,
@@ -205,8 +215,8 @@ export function bendaMenimpa(s: GameState, x: number, y: number, r: number, kecu
 // ---- v13: Lahan Perluasan (adegan terpisah; benda & alat bertanda zona 'perluasan' tidak ikut aturan tabrakan lahan utama)
 export const diPerluasan = (o: GameState | undefined | null): boolean => o?.zona === 'perluasan';
 
-export function kavlingTerbuka(_s: GameState): number {
-  return 1;   // one walled estate, open from the start (no tier lock)
+export function kavlingTerbuka(s: GameState): number {
+  return s.kawasan_buka ? 1 : 0;   // one walled estate; opens when the wallet touches KAWASAN_SYARAT_GC
 }
 
 /** Is a footprint of radius r at (x, y) inside the estate wall? Isometric distance: y counts double. */
@@ -222,7 +232,9 @@ export function dalamKawasan(x: number, y: number, r: number): boolean {
 }
 
 export function cekPosisiPerluasan(s: GameState, uid: string | null, x: number, y: number, r: number): string | null {
+  if (!s.kawasan_buka) return 'Kawasan Pabrik masih terkunci. Penuhi syarat dari Gaia dulu (lihat Menu → Kawasan Pabrik).';
   if (!dalamKawasan(x, y, r + 6)) return 'Taruh di dalam tembok kawasan pabrik (bukan di tembok, jalan, atau rumah warga).';
+  if (isoDekat(x, y, BAK_KAWASAN_POS[0], BAK_KAWASAN_POS[1], r + 62) || isoDekat(x, y, TRUK_PARKIR_POS[0], TRUK_PARKIR_POS[1], r + 56)) return 'Area ini untuk Bak Penampungan dan parkir truk sampah. Geser sedikit.';
   for (const b of s.benda ?? []) {
     if (diPerluasan(b) && b.uid !== uid && isoDekat(x, y, b.pos[0], b.pos[1], r + rBenda(b))) return 'Menimpa benda lain. Geser sedikit.';
   }
@@ -615,6 +627,10 @@ export function migrasiState(raw: GameState | null, cfg: RuntimeConfig = DEFAULT
       if (!(k in raw.stat)) raw.stat[k] = val;
     }
     pindahKeKawasan(raw);
+    // the estate used to be open from the start: players who already built there keep it
+    if (raw.kawasan_buka === undefined) {
+      raw.kawasan_buka = (raw.benda ?? []).some(diPerluasan) || (raw.machines_owned ?? []).some(diPerluasan);
+    }
     const pindah: Record<string, [number, number]> = { '700,480': [520, 470], '780,520': [735, 445], '665,522': [560, 430] };
     for (const t of raw.sampah_liar ?? []) {
       const k = `${t.x},${t.y}`;
@@ -938,11 +954,34 @@ export function buatInsidenTutorial(s: GameState, kini: number): void {
   }
 }
 
+// ---- Estate garbage truck (rules added only once the estate is open) ----
+/** Index of the most recent game-day unloading moment (TRUK_JAM_BONGKAR) at or before t. */
+const bongkarKe = (t: number): number => Math.floor((t * WAKTU_SKALA + 7 * 3600 - TRUK_JAM_BONGKAR * 3600) / 86400);
+const muatanHarian = (): number => Math.min(TRUK_KAP_G, KAWASAN_RUMAH * SAMPAH_RUMAH_G);
+export function truKawasan(s: GameState, kini: number): void {
+  if (!s.kawasan_buka) return;
+  const d = bongkarKe(kini);
+  if (typeof s.truk_hari !== 'number') { s.truk_hari = d; s.bak_kawasan_g = s.bak_kawasan_g ?? 0; return; }   // no back-pay for days before opening
+  const hari = Math.min(Math.max(0, d - s.truk_hari), 60);
+  s.truk_hari = d;
+  if (!hari) return;
+  const ruang = Math.max(0, BAK_KAWASAN_KAP_G - (s.bak_kawasan_g ?? 0));
+  const masuk = Math.min(ruang, hari * muatanHarian());
+  s.bak_kawasan_g = (s.bak_kawasan_g ?? 0) + masuk;
+  if (s.bak_kawasan_g >= BAK_KAWASAN_KAP_G && !s.bak_penuh_notif) {
+    s.bak_penuh_notif = true;
+    pushCelebration(s, 'lahan', 'Bak Penampungan penuh', 'Truk sampah tidak bisa membongkar muatan. Pindahkan isi bak ke gudang lalu olah, supaya sampah warga tidak menumpuk.', 3, kini);
+  }
+  if (s.bak_kawasan_g < BAK_KAWASAN_KAP_G) s.bak_penuh_notif = false;
+}
+
 // ---- Lazy Tick ----
 export function settleWaktu(s: GameState, kini: number): void {
   if (s.waktu <= 0) s.waktu = kini;
   const selangRaw = Math.max(0, kini - s.waktu);
   const selangCap = Math.min(28800, selangRaw);
+
+  truKawasan(s, kini);
 
   // 1. Garden plots & micro pots
   for (const pt of [s, ...(s.petak ?? []), ...(s.benda ?? []).filter((b: GameState) => b.jenis === 'pot')]) {
@@ -1360,7 +1399,71 @@ export function autoKlaim(s: GameState, kini: number): string[] {
       pesan.push(`Lencana ${p.judul} naik ke ${L.nama}!${hadiah}`);
     }
   }
+  cekKawasan(s, kini, daftar, pesan);
   return pesan;
+}
+
+const hariGame = (t: number): number => Math.floor((t * WAKTU_SKALA + 7 * 3600) / 86400);
+/** The player has not left the old yard: at least one machine still installed and working there. */
+function lahanLamaJalan(s: GameState): boolean {
+  return (s.machines_owned ?? []).some((m: GameState) => !diPerluasan(m) && !m.disimpan && !MESIN_TIDAK_DIPASANG.has(m.canonical_id));
+}
+const levelLencana = (s: GameState, p: { id: string; level: number }) => Math.max(p.level, Math.trunc(s.lencana_level?.[p.id] ?? 0));
+
+/** Progress toward the estate, for the client checklist. */
+export function syaratKawasan(s: GameState) {
+  const daftar = daftarPencapaian(s);
+  const jaga = s.kawasan_jaga ?? { n: 0 };
+  return {
+    buka: !!s.kawasan_buka,
+    kandidat: !!s.kawasan_kandidat,
+    gc_ok: !!s.kawasan_gc_ok || s.koin >= KAWASAN_SYARAT_GC, gc: s.koin, gc_syarat: KAWASAN_SYARAT_GC,
+    emas: daftar.filter(p => levelLencana(s, p) >= 3).length, emas_total: daftar.length,
+    karma: Number(s.karma ?? 0), karma_maks: KAWASAN_KARMA_MAKS, lahan_ok: lahanLamaJalan(s),
+    hari: Math.trunc(jaga.n ?? 0), hari_syarat: KAWASAN_HARI_JAGA,
+  };
+}
+
+/**
+ * Estate path: (1) wallet touches 10 million GC and every badge reaches Gold -> Gaia names the player a candidate;
+ * (2) the candidate keeps karma below 20% and keeps the old yard running for 30 game days of play -> chosen, estate opens for good.
+ * Breaking the watch (karma too high or old yard abandoned) resets the day count.
+ */
+function cekKawasan(s: GameState, kini: number, daftar: ReturnType<typeof daftarPencapaian>, pesan: string[]): void {
+  if (s.kawasan_buka) return;
+  const syarat = fmtId(KAWASAN_SYARAT_GC);
+  if (s.koin >= KAWASAN_SYARAT_GC) s.kawasan_gc_ok = true;
+  const semuaEmas = daftar.every(p => levelLencana(s, p) >= 3);
+  if (semuaEmas && !s.notif_lencana_emas) {
+    s.notif_lencana_emas = true;
+    if (!s.kawasan_gc_ok) {
+      pushCelebration(s, 'lahan', 'Semua lencana mencapai Emas!', `Pengolahanmu sudah matang, cikal bakal WTE. Kumpulkan ${syarat} GC agar Gaia menimbangmu sebagai kandidat Kawasan Pabrik (kurang ${fmtId(Math.max(0, KAWASAN_SYARAT_GC - s.koin))} GC lagi).`, 4, kini);
+      pesan.push(`🏅 Semua lencana Emas! Kumpulkan ${syarat} GC untuk menjadi kandidat Kawasan Pabrik.`);
+    }
+  }
+  if (!s.kawasan_kandidat && semuaEmas && s.kawasan_gc_ok) {
+    s.kawasan_kandidat = true;
+    s.kawasan_jaga = { n: 0, hari: -1 };
+    pushCelebration(s, 'lahan', 'Kandidat pilihan Gaia', `Gaia menimbangmu untuk Kawasan Pabrik. Jaga karma di bawah ${KAWASAN_KARMA_MAKS}% dan tetap rawat lahan lamamu selama ${KAWASAN_HARI_JAGA} hari bermain.`, 5, kini);
+    pesan.push(`🌏 Kamu kandidat pilihan Gaia! Jaga karma < ${KAWASAN_KARMA_MAKS}% dan tetap rawat lahan lama selama ${KAWASAN_HARI_JAGA} hari bermain.`);
+  }
+  if (!s.kawasan_kandidat) return;
+  const j = s.kawasan_jaga ?? { n: 0, hari: -1 };
+  const karmaTinggi = Number(s.karma ?? 0) >= KAWASAN_KARMA_MAKS, ditinggal = !lahanLamaJalan(s);
+  if (karmaTinggi || ditinggal) {
+    if (j.n > 0) pesan.push(`⚠️ ${karmaTinggi ? `Karma mencapai ${KAWASAN_KARMA_MAKS}%` : 'Lahan lama tidak lagi beroperasi'}: hitungan pengamatan Gaia kembali ke 0 dari ${KAWASAN_HARI_JAGA} hari.`);
+    j.n = 0; j.hari = -1;
+  } else {
+    const h = hariGame(kini);
+    if (h !== j.hari) { j.n = Math.trunc(j.n ?? 0) + 1; j.hari = h; }
+  }
+  s.kawasan_jaga = j;
+  if (j.n >= KAWASAN_HARI_JAGA) {
+    s.kawasan_buka = true;
+    truKawasan(s, kini);
+    pushCelebration(s, 'lahan', 'Terpilih oleh Gaia! Kawasan Pabrik terbuka', `${KAWASAN_HARI_JAGA} hari kamu menjaga Bumi dengan konsisten. Bangun pabrik sampah dan pembangkit WTE, lalu alirkan listrik ke rumah warga.`, 5, kini);
+    pesan.push('🏭 Terpilih oleh Gaia! Kawasan Pabrik terbuka. Buka Menu → Kawasan Pabrik.');
+  }
 }
 
 // ---- Actions: Yard Objects (Kreasi & Pots) ----
@@ -1388,6 +1491,26 @@ function aksiBenda(s: GameState, nama: string, payload: GameState, kini: number)
     return `${r.ik} ${r.nama} selesai dibuat dan disimpan di gudang (-${fmtId(r.jasa)} GC jasa). Pasang di lahan atau jual di Alun-alun.`;
   }
 
+  if (nama === 'ambil_bak') {
+    perlu(!!s.kawasan_buka, 'Kawasan Pabrik belum terbuka.');
+    const isi = Math.trunc(s.bak_kawasan_g ?? 0);
+    perlu(isi > 0, 'Bak Penampungan masih kosong. Truk sampah datang setiap pagi.');
+    const bebas = Math.max(0, kapGudang(s) - gudangTerpakaiG(s));
+    perlu(bebas >= 1000, 'Gudang penuh. Olah atau jual dulu isi gudangmu.');
+    const minta = payload.g != null ? Math.trunc(Number(payload.g)) : isi;
+    perlu(Number.isFinite(minta) && minta > 0, 'Jumlah tidak sah.');
+    const g = Math.min(isi, bebas, minta);
+    let sisa = g;
+    FRAKSI.forEach((f, i) => {
+      const bag = i === FRAKSI.length - 1 ? sisa : Math.round(g * (SAMPAH_RUMAH_FRAKSI[f] ?? 0));
+      s.campuran_fraksi[f] += bag; sisa -= bag;
+    });
+    s.campuran_g += g;
+    s.total_masuk_g += g;
+    s.bak_kawasan_g = isi - g;
+    return `${fmtId(Math.round(g / 1000))} kg sampah warga dipindahkan dari Bak Penampungan ke gudang (campuran, pilah dulu di Area Pilah).${isi - g > 0 ? ` Sisa di bak: ${fmtId(Math.round((isi - g) / 1000))} kg.` : ''}`;
+  }
+
   if (nama === 'pasang_benda') {
     const k = String(payload.jenis ?? '');
     let r: number;
@@ -1401,7 +1524,7 @@ function aksiBenda(s: GameState, nama: string, payload: GameState, kini: number)
     perlu((s.benda ?? []).length < 40, 'Lahan sudah penuh dengan benda (maksimal 40).');
     let pos: [number, number] | null;
     const keLuas = payload.zona === 'perluasan';
-    perlu(!keLuas || (payload.x != null && payload.y != null), 'Pilih titik di kavling Lahan Perluasan.');
+    perlu(!keLuas || (payload.x != null && payload.y != null), 'Pilih titik di dalam tembok Kawasan Pabrik.');
     if (payload.x !== undefined && payload.x !== null && payload.y !== undefined && payload.y !== null) {
       const px = Math.round(Number(payload.x));
       const py = Math.round(Number(payload.y));
@@ -1447,7 +1570,7 @@ function aksiBenda(s: GameState, nama: string, payload: GameState, kini: number)
     b.pos = [x, y];
     if (zona === 'perluasan') b.zona = 'perluasan';
     else delete b.zona;
-    return pindahZona ? `${label} dipindahkan ke ${zona === 'perluasan' ? 'Lahan Perluasan' : 'lahan utama'}.` : `${label} dipindahkan.`;
+    return pindahZona ? `${label} dipindahkan ke ${zona === 'perluasan' ? 'Kawasan Pabrik' : 'lahan utama'}.` : `${label} dipindahkan.`;
   }
 
   if (nama === 'simpan_benda') {
@@ -2206,7 +2329,7 @@ export function aksi(s: GameState, payload: GameState, kini: number, cfg: Runtim
     if (zona === 'perluasan') inst.zona = 'perluasan';
     else delete inst.zona;
     const nmAlat = getMachine(inst.canonical_id)?.nama ?? 'Alat';
-    return pindahZona ? `${nmAlat} dipindahkan ke ${zona === 'perluasan' ? 'Lahan Perluasan' : 'lahan utama'} (tetap bekerja).` : `${nmAlat} dipindahkan.`;
+    return pindahZona ? `${nmAlat} dipindahkan ke ${zona === 'perluasan' ? 'Kawasan Pabrik' : 'lahan utama'} (tetap bekerja).` : `${nmAlat} dipindahkan.`;
   }
 
   if (nama === 'lepas_mesin') {
@@ -2433,6 +2556,7 @@ export function metaStatis(): Record<string, unknown> {
     lencana_tingkat: LENCANA_TINGKAT,
     kavling: KAVLING,
     kawasan_poli: KAWASAN_POLI,
+    kawasan_syarat_gc: KAWASAN_SYARAT_GC,
     perluasan_ukuran: [PERLUASAN_W, PERLUASAN_H],
   };
   return _metaStatisCache;
@@ -2483,6 +2607,8 @@ export function ringkasanEkstra(s: GameState, kini: number, cfg: RuntimeConfig =
     karma_tingkat: tingkatKarma(s),
     kavling_terbuka: kavlingTerbuka(s),
     kawasan_listrik: listrikKawasan(s),
+    kawasan_syarat: syaratKawasan(s),
+    kawasan_bak: { isi_g: Math.trunc(s.bak_kawasan_g ?? 0), kap_g: BAK_KAWASAN_KAP_G, harian_g: muatanHarian(), truk_kap_g: TRUK_KAP_G, jam_bongkar: TRUK_JAM_BONGKAR, pos: BAK_KAWASAN_POS, parkir: TRUK_PARKIR_POS },
     banjir: (s.hilir ?? []).length >= BANJIR_AMBANG,
     banjir_ambang: BANJIR_AMBANG,
     gudang_terpakai_g: terpakai,

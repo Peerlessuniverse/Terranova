@@ -1169,6 +1169,105 @@ function gerakWarga() {
     else if (w.d > J.L || w.d < 0) { w.v = -w.v; w.d = Math.max(0, Math.min(J.L, w.d)); }
   });
 }
+// ---- Estate garbage truck (only once the estate is open). Everything follows the shared game clock, so every player
+// sees the same truck at the same moment: bags pile up at the houses, at 05.00 the truck drives the ring road and the crew
+// loads each house's bags, then it enters the gate, tips the load into the holding bay and stays parked until next morning.
+const TRUK = { mulai: 5, masuk: 7, bongkar: 7.5, berhenti: 5, kgRumah: 10 };
+const BAK_POS = [700, 445], PARKIR_POS = [590, 400];
+const JALAN_KAW = {   // ring-road centre lines read off the estate art: y = y0 + m (x - x0)
+  tr: [1100, 170, 0.53], tl: [300, 292, -0.535], bl: [400, 650, 0.53], br: [1050, 748, -0.555],
+};
+const POJOK = { atas: [813, 18], kanan: [1607, 439], bawah: [823, 874], kiri: [14, 445] };
+function proyeksiJalan(h, j) {   // nearest point on a road line to a house
+  const [x0, y0, m] = JALAN_KAW[j], ux = 1 / Math.hypot(1, m), uy = m * ux;
+  const t = (h[0] - x0) * ux + (h[1] - y0) * uy; return [x0 + ux * t, y0 + uy * t];
+}
+const RUMAH_JALAN = ['tr', 'tl', 'bl', 'bl', 'bl', 'tr', 'tr', 'tr', 'br', 'br', 'br'];   // road in front of each house in RUMAH_KAW
+const KANTONG_KAW = RUMAH_KAW.map((h, i) => {   // the house's bags sit on its front grass, toward the road
+  const st = proyeksiJalan([h.x, h.y], RUMAH_JALAN[i]), dx = st[0] - h.x, dy = st[1] - h.y, d = Math.hypot(dx, dy) || 1, k = Math.min(95, d * 0.4) / d;
+  return { x: h.x + dx * k + (i % 2 ? 22 : -22), y: h.y + dy * k + 6, stop: st, spr: 'kantong_' + (i % 4 + 1) };
+});
+const RUTE_TRUK = (() => {   // ordered nodes: {p:[x,y]} drive-through, {p, rumah:i} stop
+  const urut = (ids, key, desc) => ids.slice().sort((a, b) => (desc ? -1 : 1) * (RUMAH_KAW[a][key] - RUMAH_KAW[b][key]));
+  const stop = i => ({ p: KANTONG_KAW[i].stop, rumah: i });
+  const R = [{ p: [1720, 439] }, { p: POJOK.kanan }];
+  urut([5, 6, 7], 'x', true).forEach(i => R.push(stop(i))); R.push({ p: POJOK.atas });
+  urut([0, 1], 'x', true).forEach(i => R.push(stop(i))); R.push({ p: POJOK.kiri });
+  urut([2, 3, 4], 'x', false).forEach(i => R.push(stop(i))); R.push({ p: POJOK.bawah });
+  urut([8, 9, 10], 'x', false).forEach(i => R.push(stop(i))); R.push({ p: POJOK.kanan }, { p: POJOK.bawah }, { p: [490, 698] });
+  R.push({ p: KAW_GERBANG.luar }, { p: KAW_GERBANG.dalam }, { p: [640, 465] }, { p: PARKIR_POS });
+  let L = 0; for (let i = 1; i < R.length; i++) L += Math.hypot(R[i].p[0] - R[i - 1].p[0], R[i].p[1] - R[i - 1].p[1]);
+  const nStop = R.filter(r => r.rumah != null).length, menit = (TRUK.masuk - TRUK.mulai) * 60;
+  const laju = L / (menit - nStop * TRUK.berhenti);   // world units per game minute
+  // timeline: each leg = drive, then (if the node is a stop) wait
+  let tm = 0; const leg = [];
+  for (let i = 1; i < R.length; i++) {
+    const a = R[i - 1].p, b = R[i].p, d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    leg.push({ a, b, t0: tm, t1: tm + d / laju }); tm += d / laju;
+    if (R[i].rumah != null) { leg.push({ a: b, b, t0: tm, t1: tm + TRUK.berhenti, rumah: R[i].rumah, arah: [b[0] - a[0], b[1] - a[1]] }); R[i].tAmbil = tm + TRUK.berhenti / 2; tm += TRUK.berhenti; }
+  }
+  return { node: R, leg, ambil: Object.fromEntries(R.filter(r => r.rumah != null).map(r => [r.rumah, r.tAmbil])) };
+})();
+const jamTruk = () => jamWib();
+function keadaanTruk(h) {   // where the truck is at game hour h
+  if (h >= TRUK.mulai && h < TRUK.masuk) {
+    const t = (h - TRUK.mulai) * 60;
+    const lg = RUTE_TRUK.leg.find(l => t < l.t1) || RUTE_TRUK.leg[RUTE_TRUK.leg.length - 1];
+    const f = Math.min(1, Math.max(0, (t - lg.t0) / Math.max(1e-6, lg.t1 - lg.t0)));
+    const arah = lg.arah || [lg.b[0] - lg.a[0], lg.b[1] - lg.a[1]];
+    return { x: lg.a[0] + (lg.b[0] - lg.a[0]) * f, y: lg.a[1] + (lg.b[1] - lg.a[1]) * f, arah, rumah: lg.rumah, f, t };
+  }
+  return { x: PARKIR_POS[0], y: PARKIR_POS[1], arah: [-1, -1], parkir: true, bongkar: h >= TRUK.masuk && h < TRUK.bongkar };
+}
+function kantongTerlihat(i, h) {   // bags appear one house at a time through the day; the crew clears them in the morning
+  if (h >= TRUK.mulai && h < TRUK.masuk) return (h - TRUK.mulai) * 60 < RUTE_TRUK.ambil[i];
+  if (h >= TRUK.masuk && h < 8) return false;
+  if (h < TRUK.mulai) return true;
+  return h >= 8 + i * 1.1;
+}
+function drawBak(isi) {   // concrete holding bay with a rubbish heap that grows with its content
+  const [x, y] = BAK_POS, w = 70, hh = 35, t = 18, P = (a, b) => [a, b];
+  const gr = [P(x, y - hh), P(x + w, y), P(x, y + hh), P(x - w, y)], r = gr.map(([a, b]) => [a, b - t]);
+  const poly = (pts, c) => { g.fillStyle = c; g.beginPath(); pts.forEach(([a, b], i) => (i ? g.lineTo(a, b) : g.moveTo(a, b))); g.closePath(); g.fill(); };
+  g.save();
+  poly(gr, '#58544c'); poly([r[3], r[0], gr[0], gr[3]], '#afafa8'); poly([r[0], r[1], gr[1], gr[0]], '#969690');
+  const k = 0.2 + 0.75 * Math.min(1, isi), hy = y - 3 - 16 * Math.min(1, isi);
+  if (isi > 0.005) {
+    g.fillStyle = '#4e4434'; g.beginPath(); g.ellipse(x, hy, w * k * 0.75, hh * k * 0.65, 0, 0, Math.PI * 2); g.fill();
+    [[-30, -6, '#1e1e1e'], [12, -12, '#287837'], [34, 0, '#e1e1dc'], [-6, 6, '#be8c50'], [-46, 8, '#191919'], [20, 10, '#1e1e1e']].forEach(([dx, dy, c]) => {
+      g.fillStyle = c; g.beginPath(); g.ellipse(x + dx * k * 0.65, hy + dy * k * 0.65, 6, 5, 0, 0, Math.PI * 2); g.fill();
+    });
+  }
+  poly([r[3], r[2], gr[2], gr[3]], '#c4c4bc'); poly([r[2], r[1], gr[1], gr[2]], '#a0a098');
+  g.strokeStyle = '#dcdcd4'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(...r[3]); g.lineTo(...r[2]); g.lineTo(...r[1]); g.stroke();
+  g.restore();
+}
+function sprTruk(arah) { const naik = arah[1] < 0; return { nama: naik ? 'truk_sampah_naik' : 'truk_sampah_turun', flip: arah[0] > 0 }; }
+function bayang(x, y, rx) { g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.ellipse(x, y, rx, rx * 0.3, 0, 0, Math.PI * 2); g.fill(); }
+function adeganTruk(D) {   // push the truck, crew, bags and bay into the depth-sorted draw list
+  const h = jamTruk(), K = keadaanTruk(h), bak = (meta && meta.kawasan_bak) || { isi_g: 0, kap_g: 1e6 };
+  KANTONG_KAW.forEach((b, i) => { if (kantongTerlihat(i, h)) D.push({ y: b.y, f: () => { bayang(b.x, b.y, 12); drawSpr(b.spr, b.x, b.y, 30, false, 1, true); } }); });
+  D.push({ y: BAK_POS[1], f: () => drawBak(bak.isi_g / Math.max(1, bak.kap_g)) });
+  const S = sprTruk(K.arah);
+  D.push({ y: K.y, f: () => { bayang(K.x, K.y - 8, 44); drawSpr(S.nama, K.x, K.y, 112, S.flip, 1, true); } });
+  const jalanKaki = (x, y, fr, flip, kaki) => { const bob = REDUCED ? 0 : Math.abs(Math.sin(kaki)) * 1.5; D.push({ y, f: () => { bayang(x, y, 9); drawSpr(fr, x, y - bob, 40, flip); } }); };
+  if (K.rumah != null) {   // stopped at a house: one walks to the bags and back, the other works the hopper
+    const b = KANTONG_KAW[K.rumah], f = K.f, go = f < 0.5 ? f / 0.5 : (1 - f) / 0.5, e = halus(go);
+    const bx = K.x + (b.x - K.x) * e, by = K.y + (b.y - K.y) * e;
+    jalanKaki(bx, by, 'petugas_1', (f < 0.5 ? b.x - K.x : K.x - b.x) < 0, T / 4);
+    jalanKaki(K.x + (K.arah[0] > 0 ? -38 : 38), K.y + (K.arah[1] > 0 ? -10 : 12), 'petugas_2', K.arah[0] > 0, 0);
+  } else if (K.bongkar) {   // tipping into the bay
+    jalanKaki(BAK_POS[0] - 20, BAK_POS[1] + 46, 'petugas_1', false, 0);
+    jalanKaki(BAK_POS[0] + 64, BAK_POS[1] + 6, 'petugas_2', true, 0);
+    if (!REDUCED) D.push({ y: BAK_POS[1] - 1, f: () => {
+      for (let i = 0; i < 4; i++) { const p = ((T / 30 + i / 4) % 1); g.fillStyle = ['#1e1e1e', '#287837', '#e1e1dc', '#be8c50'][i];
+        const sx = PARKIR_POS[0] + 44, sy = PARKIR_POS[1] - 22; g.beginPath(); g.ellipse(sx + (BAK_POS[0] - 30 - sx) * p, sy + (BAK_POS[1] - 20 - sy) * p - Math.sin(p * Math.PI) * 14, 4, 3, 0, 0, Math.PI * 2); g.fill(); }
+    } });
+  }
+  return K;
+}
+const bakDi = (wx, wy) => Math.abs(wx - BAK_POS[0]) <= 75 && Math.abs(wy - BAK_POS[1] + 8) <= 45;
+const trukDi = (wx, wy) => { const K = keadaanTruk(jamTruk()); return Math.abs(wx - K.x) <= 56 && wy <= K.y + 8 && wy >= K.y - 80; };
 function dalamKawasanKlien(x, y, r) {   // mirror of the server rule dalamKawasan (isometric: y counts double)
   const P = kawPoli().map(([a, b]) => [a, b * 2]), px = x, py = y * 2;
   const cx = P.reduce((t, q) => t + q[0], 0) / P.length, cy = P.reduce((t, q) => t + q[1], 0) / P.length;
@@ -1181,12 +1280,19 @@ function dalamKawasanKlien(x, y, r) {   // mirror of the server rule dalamKawasa
 }
 const listrikKaw = () => (meta && meta.kawasan_listrik) || { kw: 0, rumah: 0, total: RUMAH_KAW.length, kw_per_rumah: 1, kurang: [] };
 const kavlingDef = () => [];
-const kavTerbuka = () => 1;
+const kavTerbuka = () => (meta && meta.kavling_terbuka ? 1 : 0);
+const syaratKaw = () => (meta && meta.kawasan_syarat) || { gc: 0, gc_syarat: 10000000, emas: 0, emas_total: 8, karma: 0, karma_maks: 20, hari: 0, hari_syarat: 30 };
+function ringkasKunci() {
+  const K = syaratKaw();
+  if (K.kandidat) return `🌏 Kandidat Gaia · hari ${K.hari}/${K.hari_syarat}`;
+  return `Terkunci · ${(K.gc_ok ? 1 : 0) + (K.emas >= K.emas_total ? 1 : 0)}/2 syarat kandidat`;
+}
 function judulLuas() {
   const L = listrikKaw();
   return `<button type="button" data-act="keluar_pasar">⬅ Lahan</button><b>🏭 Kawasan Pabrik · ⚡ ${L.rumah}/${L.total} rumah</b><button type="button" data-open="luasIsi">🏗️ Bangun</button><button type="button" data-open="luasKios">🏪 Kios</button><button type="button" data-open="luasInfo" aria-label="Tentang Kawasan Pabrik">ℹ️</button>`;
 }
 function masukPerluasan() {
+  if (!kavTerbuka()) { sheetMode = 'kawasanKunci'; renderUI(); return; }
   if (scene === 'pasar') keluarPasar(); else if (scene === 'alun') keluarAlun();
   scene = 'perluasan'; sheetMode = null; window.TN_SCENE = 'perluasan'; luasTitik = null;
   Object.assign(pav, { x: KAW_GERBANG.luar[0], y: KAW_GERBANG.luar[1], path: [KAW_GERBANG.dalam.slice()], onArrive: null });
@@ -1217,6 +1323,7 @@ const kavlingDi = (x, y) => (dalamKawasanKlien(x, y, 0) ? 0 : -1);
 function luasSah(uid, r, x, y) {   // mirror of the server rule cekPosisiPerluasan for the green/red preview
   if (!dalamKawasanKlien(x, y, r + 6)) return false;
   const iso = (ax, ay, bx, by, d) => (ax - bx) ** 2 + (2 * (ay - by)) ** 2 < d * d;
+  if (iso(x, y, BAK_POS[0], BAK_POS[1], r + 62) || iso(x, y, PARKIR_POS[0], PARKIR_POS[1], r + 56)) return false;
   if (bendaLuas().some(o => o.b.uid !== uid && iso(x, y, o.x, o.y, r + o.r))) return false;
   return !alatLuas().some(a => a.uid !== uid && iso(x, y, a.x, a.y, r + a.r));
 }
@@ -1238,7 +1345,7 @@ function drawPerluasan() {
   if (!alat.length && !benda.length && !REDUCED) {
     const k = 0.6 + 0.4 * Math.sin(T / 22);
     g.font = 'bold 22px system-ui'; g.textAlign = 'center'; g.fillStyle = `rgba(92,52,20,${0.45 + 0.3 * k})`;
-    g.fillText('＋ Ketuk tanah ini untuk mulai membangun', 814, 440); g.textAlign = 'left';
+    g.fillText('＋ Ketuk tanah ini untuk mulai membangun', 880, 575); g.textAlign = 'left';
   }
   if (luasHover === 'kaw') {   // outline the build area on hover
     g.save(); g.strokeStyle = 'rgba(255,240,170,.75)'; g.lineWidth = 3; g.setLineDash([12, 8]);
@@ -1251,8 +1358,9 @@ function drawPerluasan() {
   WARGA_KAW.forEach(w => {
     const [x, y, dx] = titikJalur(TROTOAR_KAW[w.j], w.d), k = Math.floor(w.jalan / 20) % 2;
     const bob = REDUCED ? 0 : Math.abs(Math.sin(w.jalan / 20 * Math.PI)) * 1.5;
-    D.push({ y, f: () => drawSpr(w.fr[k], x, y - bob, 56, (dx * Math.sign(w.v || 1)) < 0) });
+    D.push({ y, f: () => drawSpr(w.fr[k], x, y - bob, 42, (dx * Math.sign(w.v || 1)) < 0) });
   });
+  const truk = kavTerbuka() ? adeganTruk(D) : null;
   const gerak = stepObj(pav);
   D.push({ y: pav.y, f: () => drawOrang(s, pav.x, pav.y, gerak, true) });
   D.sort((a, b) => a.y - b.y).forEach(d => d.f());
@@ -1271,6 +1379,11 @@ function drawPerluasan() {
     });
   }
   alat.forEach(a => { if (luasHover === a.uid) drawTag(a.I.nama, a.x, a.y - a.r * 2.4 - 12, true); });
+  if (truk && !truk.parkir) {   // load so far, while the crew is out
+    const kg = Object.values(RUTE_TRUK.ambil).filter(tm => truk.t >= tm).length * ((meta && meta.kawasan_bak && meta.kawasan_bak.harian_g) || 110000) / RUMAH_KAW.length / 1000;
+    drawTag(`🚛 ${Math.round(kg).toLocaleString('id-ID')} / 1.000 kg`, truk.x, truk.y - 92, true);
+  }
+  if (truk && (luasHover === 'bak' || truk.bongkar)) { const b = meta.kawasan_bak || {}; drawTag(`♻️ Bak Penampungan · ${Math.round((b.isi_g || 0) / 1000).toLocaleString('id-ID')} / ${Math.round((b.kap_g || 1e6) / 1000).toLocaleString('id-ID')} kg`, BAK_POS[0], BAK_POS[1] - 52, true); }
   const ri = typeof luasHover === 'string' && luasHover.startsWith('rumah') ? Number(luasHover.slice(5)) : -1;
   if (ri >= 0) { const h = RUMAH_KAW[ri]; drawTag(ri < L.rumah ? '💡 Rumah warga · listrik dari pabrikmu' : '🌑 Rumah warga · belum teraliri listrik', h.x, h.y - 128, true); }
 }
@@ -1278,6 +1391,7 @@ const kiosLuasDi = () => false;
 const alatLuasDi = (wx, wy) => alatLuas().sort((p, q) => q.y - p.y).find(a => Math.abs(wx - a.x) <= a.r * 1.1 && wy <= a.y + a.r * .5 && wy >= a.y - a.r * 2.4);
 const bendaLuasDi = (wx, wy) => bendaLuas().sort((p, q) => q.y - p.y).find(o => Math.abs(wx - o.x) <= o.r * 1.5 && wy <= o.y + o.r * .6 && wy >= o.y - o.r * 3.2);
 function klikPerluasan(wx, wy) {
+  if (kavTerbuka() && (bakDi(wx, wy) || trukDi(wx, wy))) { sheetMode = 'bakKaw'; renderUI(); return; }
   const a = alatLuasDi(wx, wy);
   if (a) { sheetMode = 'alat:' + a.uid; renderUI(); return; }
   const b = bendaLuasDi(wx, wy);
@@ -2096,7 +2210,7 @@ function renderSheet() {
       ]],
       ['🏭 Lahan & Produksi', [
         ['lahan', '🏗️', 'Lahan & Alat', `${nAlat} alat di lahan · petak & gudang`, '#5f9a3c'],
-        ['perluasan', '🏭', 'Kawasan Pabrik', `Bangun bebas · ⚡ ${(meta.kawasan_listrik || {}).rumah || 0}/${(meta.kawasan_listrik || {}).total || 11} rumah teraliri`, '#6aa847', meta.kavling_terbuka && !(s.benda || []).some(b => b.zona === 'perluasan') && !(s.machines_owned || []).some(m => m.zona === 'perluasan') ? 'baru' : ''],
+        ['perluasan', kavTerbuka() ? '🏭' : '🔒', 'Kawasan Pabrik', kavTerbuka() ? `Bangun bebas · ⚡ ${(meta.kawasan_listrik || {}).rumah || 0}/${(meta.kawasan_listrik || {}).total || 11} rumah teraliri` : ringkasKunci(), '#6aa847', meta.kavling_terbuka && !(s.benda || []).some(b => b.zona === 'perluasan') && !(s.machines_owned || []).some(m => m.zona === 'perluasan') ? 'baru' : ''],
         ['pasar', '🏪', 'Pergi ke Pasar', 'Belanja & jual langsung di kios', '#3f86c6'],
         ['energi', '⚡', 'Pusat Energi', `Baterai ${((s.energy || {}).battery_wh || 0).toLocaleString('id-ID')} Wh · biogas & surya`, '#4a9d8f'],
         ['gudang', '📦', 'Gudang', `${fmtKg(meta.gudang_terpakai_g)} / ${fmtKg(meta.gudang_kap_g)} terisi`, '#946f3b'],
@@ -2173,6 +2287,34 @@ function renderSheet() {
       <div class="kios-sapa"><span style="font-size:52px;line-height:72px">🧑‍🌾</span><div><b>Pak Bayu · Pengelola Kawasan</b><p>“Mau membangun pabrikmu? Dari sini kamu bisa belanja alat dan menjual hasil kerjamu, tanpa perlu ke kota.”</p></div></div>
       <div class="grid">${pintu.map(([id, ik, j, d]) => `<button class="act" data-open="kios:${id}"><b>${ik} ${j}</b><small>${d}</small></button>`).join('')}</div>
       <p class="sh-note">💡 Alat yang baru dibeli muncul di lahan utama. Pindahkan ke kawasan lewat <b>🏗️ Bangun</b>.${(meta.karma_tingkat || {}).harga_pct ? ` ${meta.karma_tingkat.ik} Karma ${esc(meta.karma_tingkat.nama)}: harga jual ${meta.karma_tingkat.harga_pct > 0 ? '+' : ''}${meta.karma_tingkat.harga_pct}%.` : ''}</p>`;
+  } else if (sheetMode === 'kawasanKunci') {
+    const K = syaratKaw(), id = n => Number(n || 0).toLocaleString('id-ID');
+    const emasOk = K.emas >= K.emas_total, karmaOk = K.karma < K.karma_maks;
+    const kotak = (ok, judul, ket) => `<div class="card-box ${ok ? 'ok' : ''}"><b>${ok ? '✅' : '⬜'} ${judul}</b><small>${ket}</small></div>`;
+    body = `<div class="sh-head"><h3>🔒 Kawasan Pabrik</h3>${closeBtn}</div>
+      <p class="sh-note">Lahan bertembok untuk membangun pabrik sampah dan pembangkit <b>WTE</b> yang menerangi rumah warga. Gaia hanya menyerahkannya kepada penjaga yang pengolahannya sudah matang dan konsisten menjaga Bumi.</p>
+      <h4 class="sh-sub">1️⃣ Menjadi kandidat Gaia</h4>
+      <div class="grid">
+        ${kotak(K.gc_ok, `Saldo menyentuh ${id(K.gc_syarat)} GC`, K.gc_ok ? 'Sudah pernah tercapai.' : `Saldo kini ${id(K.gc)} GC · kurang ${id(Math.max(0, K.gc_syarat - K.gc))} GC`)}
+        ${kotak(emasOk, 'Semua lencana minimal Emas', `${K.emas}/${K.emas_total} lencana sudah Emas atau lebih. Lihat Menu → Pencapaian.`)}
+      </div>
+      <h4 class="sh-sub">2️⃣ Masa pengamatan Gaia</h4>
+      <div class="card-box ${K.kandidat ? 'ok' : ''}"><b>${K.kandidat ? '🌏' : '⬜'} ${K.hari}/${K.hari_syarat} hari bermain</b><small>${K.kandidat ? 'Hitungan berjalan: setiap hari game kamu bermain dengan syarat terjaga, bertambah 1.' : 'Dimulai setelah kamu menjadi kandidat.'} Hitungan kembali ke 0 bila karma mencapai ${K.karma_maks}% atau lahan lama ditinggalkan.</small></div>
+      <div class="grid">
+        ${kotak(karmaOk, `Karma di bawah ${K.karma_maks}%`, `Karma kini ${Number(K.karma).toLocaleString('id-ID', { maximumFractionDigits: 1 })}%`)}
+        ${kotak(K.lahan_ok, 'Lahan lama tetap beroperasi', K.lahan_ok ? 'Minimal satu alat masih bekerja di lahan utama.' : 'Pasang kembali minimal satu alat di lahan utama.')}
+      </div>`;
+  } else if (sheetMode === 'bakKaw') {
+    const b = meta.kawasan_bak || { isi_g: 0, kap_g: 1e6, harian_g: 110000 }, kg = n => Math.round(n / 1000).toLocaleString('id-ID');
+    const pct = Math.min(100, Math.round(100 * b.isi_g / Math.max(1, b.kap_g))), bebas = meta.gudang_bebas_g || 0;
+    const h = jamTruk(), K = keadaanTruk(h);
+    const status = K.parkir ? (K.bongkar ? '🚛 Truk sedang membongkar muatan ke bak.' : `🚛 Truk parkir. Berangkat lagi pukul 05.00 jam game.`) : '🚛 Truk sedang berkeliling mengangkut sampah warga.';
+    body = `<div class="sh-head"><h3>♻️ Bak Penampungan</h3>${closeBtn}</div>
+      <p class="sh-note">Setiap pagi (05.00–07.30 jam game) dua petugas mengangkut sampah dari ${RUMAH_KAW.length} rumah warga dengan truk berkapasitas 1 ton, lalu menyimpannya di bak ini untuk kamu olah.</p>
+      <div class="kap"><div><b>Terisi ${kg(b.isi_g)} / ${kg(b.kap_g)} kg</b><small>${pct >= 100 ? '⚠️ Penuh: truk tidak bisa membongkar. Pindahkan ke gudang.' : `Sekitar ${kg(b.harian_g)} kg masuk tiap pagi`}</small></div><i><em style="width:${pct}%;background:${pct >= 90 ? '#e0603a' : pct >= 70 ? '#e0b03a' : '#5fbf5a'}"></em></i></div>
+      <p class="sh-note">${status}</p>
+      <div class="menu-row"><button class="act ${b.isi_g > 0 && bebas >= 1000 ? 'hint' : ''}" data-a="ambil_bak" ${b.isi_g > 0 && bebas >= 1000 ? '' : 'disabled'}><b>📦 Pindahkan ke gudang</b><small>${b.isi_g <= 0 ? 'Bak masih kosong' : bebas < 1000 ? 'Gudang penuh' : `Hingga ${kg(Math.min(b.isi_g, bebas))} kg (ruang gudang ${kg(bebas)} kg)`}</small></button></div>
+      <p class="sh-note">Masuk sebagai sampah campuran: pilah dulu di Area Pilah, lalu olah di mesinmu.</p>`;
   } else if (sheetMode === 'luasInfo') {
     const L = listrikKaw(), kurang = (L.kurang || []);
     body = `<div class="sh-head"><h3>🏭 Kawasan Pabrik</h3>${closeBtn}</div>
@@ -3251,7 +3393,7 @@ addEventListener('pointermove', e => {
   if (!drag) {   // hover feedback on desktop
     if (e.target !== cv || !state) return;
     if (taruh && scene === zonaTaruh()) { const [wx, wy] = keDunia(e); taruh.x = Math.round(wx); taruh.y = Math.round(wy); taruh.ok = sahTaruh(taruh, taruh.x, taruh.y); cv.style.cursor = 'crosshair'; return; }
-    if (scene === 'perluasan') { const [wx, wy] = keDunia(e), a = alatLuasDi(wx, wy), ri = rumahDi(wx, wy); luasHover = a ? a.uid : bendaLuasDi(wx, wy) ? 'benda' : dalamKawasanKlien(wx, wy, 0) ? 'kaw' : ri >= 0 ? 'rumah' + ri : null; cv.style.cursor = luasHover ? 'pointer' : ''; return; }
+    if (scene === 'perluasan') { const [wx, wy] = keDunia(e), a = alatLuasDi(wx, wy), ri = rumahDi(wx, wy); luasHover = a ? a.uid : kavTerbuka() && (bakDi(wx, wy) || trukDi(wx, wy)) ? 'bak' : bendaLuasDi(wx, wy) ? 'benda' : dalamKawasanKlien(wx, wy, 0) ? 'kaw' : ri >= 0 ? 'rumah' + ri : null; cv.style.cursor = luasHover ? 'pointer' : ''; return; }
     if (scene === 'pasar') { const [wx, wy] = keDunia(e), k = kiosDi(wx, wy); kiosHover = k ? k.id : infoPasarDi(wx, wy) ? 'info' : null; cv.style.cursor = kiosHover ? 'pointer' : ''; return; }
     if (scene === 'alun') { const [wx, wy] = keDunia(e), id = orangDi(wx, wy); alunHover = id || (boothDi(wx, wy) ? 'booth' : papanAlunDi(wx, wy) ? 'papan' : balihoDi(wx, wy) ? 'baliho' : null); cv.style.cursor = alunHover ? 'pointer' : ''; return; }
     const [wx, wy] = keDunia(e), a = alatDi(wx, wy), t = a ? null : targetDi(wx, wy);

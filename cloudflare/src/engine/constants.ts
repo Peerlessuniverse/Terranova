@@ -195,7 +195,7 @@ export const POT_BERAT_G = 850;
 export const POT_R = 14;
 export const POT_TUMBUH = 0.6;
 export const POT_HASIL = 0.5;
-export const AKSI_BENDA = new Set(['buat_kreasi', 'pasang_benda', 'pindah_benda', 'simpan_benda', 'tanam_pot', 'panen_pot']);
+export const AKSI_BENDA = new Set(['buat_kreasi', 'pasang_benda', 'pindah_benda', 'simpan_benda', 'tanam_pot', 'panen_pot', 'ambil_bak']);
 
 export const PILAH_DASAR_G = 5_000;
 export const PILAH_PER_MEJA_G = 5_000;
@@ -330,7 +330,18 @@ export const KAVLING: Array<{ id: string; x0: number; y0: number; x1: number; y1
 // over the 1600×900 scene). KAVLING above only describes the old layout, to move things players had already built.
 export const KAWASAN_POLI: Array<[number, number]> = [[810, 160], [1322, 430], [808, 700], [306, 431]];   // inside the wall: top, right, bottom, left
 export const KAWASAN_RUMAH = 11;          // houses around the estate
+export const KAWASAN_SYARAT_GC = 10_000_000;   // the estate opens once the wallet touches 10 million GC (stays open)
+export const KAWASAN_KARMA_MAKS = 20;     // candidates must keep karma below this...
+export const KAWASAN_HARI_JAGA = 30;      // ...for this many game days of play, while the main yard keeps running
 export const KAWASAN_KW_PER_RUMAH = 1;    // one village house ≈ 900–1300 VA
+// Estate garbage truck (only after the estate opens): collects household bags each game morning, unloads at 07:30 into the bay
+export const TRUK_KAP_G = 1_000_000;           // truck capacity: 1 ton
+export const BAK_KAWASAN_KAP_G = 1_000_000;    // holding bay inside the estate: 1 ton
+export const SAMPAH_RUMAH_G = 10_000;          // ~10 kg per house per day
+export const TRUK_JAM_BONGKAR = 7.5;           // game hour the load lands in the bay
+export const BAK_KAWASAN_POS: [number, number] = [700, 445];   // world coords inside the wall, near the gate
+export const TRUK_PARKIR_POS: [number, number] = [590, 400];   // where the truck waits until the next morning
+export const SAMPAH_RUMAH_FRAKSI: Record<string, number> = { organik: 0.55, plastik: 0.17, kertas: 0.12, logam_kaca: 0.05, residu: 0.1, B3: 0.01 };
 // Electricity from waste: generator canonical_id -> [kW, units that must also stand in the estate to feed it (any one)].
 const DIGESTER = ['WTE-002', 'WTE-003', 'WTE-009', 'WTE-010'];
 const TUNGKU = ['WTE-029', 'WTE-031', 'WTE-032', 'WTE-033', 'WTE-034', 'WTE-035'];
