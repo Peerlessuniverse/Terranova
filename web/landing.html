@@ -287,6 +287,22 @@ footer p{margin:4px 0}
   .btn-main,.btn-alt{width:100%;justify-content:center}
   .percaya span{font-size:13px;padding:6px 11px}
 }
+
+/* header fit on mid-size screens (nav gained "Kawasan Baru") */
+@media (max-width:1240px){ .top{gap:10px;padding:8px 18px} .links{gap:2px} .links a{padding:6px 10px;font-size:14px;gap:5px} .brand b{font-size:22px} }
+@media (max-width:1040px){ .links a[href="#beranda"],.links a[href="#istilah"]{display:none} }
+/* v18: Kawasan Pabrik update section */
+.label-baru{display:inline-block;margin:0 0 8px;padding:4px 12px;border-radius:999px;background:linear-gradient(#f6d77b,#d9a93c);color:#3a2a06;font-weight:700;font-size:13px;letter-spacing:.02em}
+.kw-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;margin-top:16px;align-items:start}
+.kw-utama{margin:0;border-radius:14px;overflow:hidden;background:#fff;border:1px solid #cfe5d8;box-shadow:0 8px 20px #6fae8614}
+.kw-utama img{display:block;width:100%;height:auto}
+.kw-utama figcaption{padding:10px 14px 12px;font-size:14px;color:#5a7a6c}
+.kw-poin{display:grid;gap:10px}
+.kw-poin div{padding:12px 14px;border-radius:12px;background:#fff;border:1px solid #cfe5d8;box-shadow:0 6px 16px #6fae8614}
+.kw-poin b{display:block;color:#24453a;font-size:15px;margin-bottom:2px}
+.kw-poin p{margin:0;font-size:14px;line-height:1.5}
+.kw-sub{margin:26px 0 0;font:700 22px/1.2 var(--serif);color:#2f6b4f}
+@media (max-width:860px){.kw-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -295,6 +311,7 @@ footer p{margin:4px 0}
   <nav class="links" aria-label="Menu">
     <a href="#beranda" class="on">🏠 Beranda</a>
     <a href="#permainan">🎮 Permainan</a>
+    <a href="#kawasan">🏭 Kawasan Baru</a>
     <a href="#cara-bermain">🧭 Cara Bermain</a>
     <a href="#faq">❓ Tanya Jawab</a>
     <a href="#istilah">📚 Istilah</a>
@@ -340,6 +357,34 @@ footer p{margin:4px 0}
         <figcaption><b>Pasar Kota</b>Jual hasil olahan ke pengepul, beli benih dan alat, pelajari mesin daur ulang di Pojok Peneliti.</figcaption></figure>
       <figure><img src="/assets/landing/shot_alun.webp" width="900" height="466" alt="Alun-alun Bersama tempat pemain bertemu dan membuka lapak" loading="lazy">
         <figcaption><b>Alun-alun Bersama</b>Bertemu pemain lain dan saling bertukar hasil kebun atau kompos di lapak.</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="info kawasan" id="kawasan">
+    <p class="label-baru">🆕 Pembaruan terbaru</p>
+    <h2>Kawasan Pabrik: dari sampah menjadi listrik untuk warga</h2>
+    <p>Penjaga Bumi yang terpilih oleh Gaia mendapat sebidang lahan proyek bertembok di tengah permukiman. Bangun pabrik pengolahan sampah sesukamu, lalu alirkan listrik dari sampah ke rumah-rumah warga di sekelilingnya.</p>
+    <div class="kw-grid">
+      <figure class="kw-utama"><img src="/assets/landing/shot_kawasan_malam.webp" width="900" height="424" alt="Kawasan Pabrik di malam hari: digester biogas dan genset di dalam tembok, sebelas rumah warga di sekelilingnya menyala" loading="lazy">
+        <figcaption>Malam hari: rumah warga menyala berkat pembangkit listrik dari sampah buatan pemain.</figcaption></figure>
+      <div class="kw-poin">
+        <div><b>🏗️ Bangun bebas</b><p>Satu lahan luas di dalam tembok. Tata sendiri hall pilah, komposter, digester, sampai pembangkit WTE.</p></div>
+        <div><b>⚡ Listrik untuk 11 rumah</b><p>Biogas, insinerator dengan turbin, atau gasifikasi. Setiap 1 kW menyalakan satu rumah warga.</p></div>
+        <div><b>🚛 Truk sampah setiap pagi</b><p>Dua petugas mengangkut sampah dari rumah warga dengan truk 1 ton, lalu menyimpannya di Bak Penampungan untuk kamu olah.</p></div>
+        <div><b>🔍 Zoom di HP</b><p>Cubit dua jari atau pakai tombol ＋/− untuk melihat kawasan dari dekat.</p></div>
+      </div>
+    </div>
+    <div class="galeri">
+      <figure><img src="/assets/landing/shot_kawasan.webp" width="900" height="424" alt="Kawasan Pabrik di siang hari: tembok keliling, bak penampungan, truk sampah parkir, dan mesin pengolah" loading="lazy">
+        <figcaption><b>Lahan proyek bertembok</b>Truk sampah parkir di samping Bak Penampungan, siap berangkat lagi esok pagi.</figcaption></figure>
+      <figure><img src="/assets/landing/shot_truk.webp" width="900" height="471" alt="Petugas berseragam oranye mengangkut kantong sampah dari rumah warga ke truk sampah" loading="lazy">
+        <figcaption><b>Pengangkutan pagi</b>Petugas berhenti di depan tiap rumah, memasukkan kantong sampah ke truk, lalu membawanya ke kawasan.</figcaption></figure>
+    </div>
+    <h3 class="kw-sub">Cara membuka Kawasan Pabrik</h3>
+    <div class="steps">
+      <div class="step"><span>1</span><b>Jadi kandidat Gaia</b><p>Kumpulkan hingga saldomu menyentuh 10 juta Gaia Coin dan naikkan semua lencana minimal ke tingkat Emas.</p></div>
+      <div class="step"><span>2</span><b>Masa pengamatan</b><p>Selama 30 hari bermain, jaga karma di bawah 20% dan tetap rawat lahan lamamu. Lengah sekali, hitungan mulai lagi.</p></div>
+      <div class="step istimewa"><span>3</span><b>✨ Terpilih oleh Gaia</b><p>Kawasan Pabrik terbuka untukmu selamanya. Saatnya membangun WTE dan menerangi kota.</p></div>
     </div>
   </section>
 

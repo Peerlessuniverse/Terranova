@@ -685,10 +685,10 @@ EARNED_MILESTONES = [1_000_000, 10_000_000, 100_000_000, 1_000_000_000, 10_000_0
 
 # Official donation links (Mayar payment links, fixed amounts; the Mayar API has no pay-what-you-want option).
 DONASI_MAYAR = [
-    {"idr": 10_000, "url": "https://sampahku.myr.id/pl/Donasi-Terra-Nova-Granuma-Rp10.000/"},
-    {"idr": 25_000, "url": "https://sampahku.myr.id/pl/Donasi-Terra-Nova-Granuma-Rp25.000/"},
-    {"idr": 50_000, "url": "https://sampahku.myr.id/pl/Donasi-Terra-Nova-Granuma-Rp50.000/"},
-    {"idr": 100_000, "url": "https://sampahku.myr.id/pl/Donasi-Terra-Nova-Granuma-Rp100.000/"},
+    {"idr": 10_000, "url": "https://sampahku.myr.id/plink/Donasi-Terra-Nova-Granuma-Rp10.000"},
+    {"idr": 25_000, "url": "https://sampahku.myr.id/plink/Donasi-Terra-Nova-Granuma-Rp25.000"},
+    {"idr": 50_000, "url": "https://sampahku.myr.id/plink/Donasi-Terra-Nova-Granuma-Rp50.000"},
+    {"idr": 100_000, "url": "https://sampahku.myr.id/plink/Donasi-Terra-Nova-Granuma-Rp100.000"},
 ]
 
 # Default runtime config (editable via local Admin Config with audit & rollback)
