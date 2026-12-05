@@ -37,6 +37,11 @@ import {
   KARMA_LAHAN_BATAS,
   KARMA_TINGKAT,
   KAVLING,
+  KAWASAN_KW_PER_RUMAH,
+  KAWASAN_POLI,
+  KAWASAN_RUMAH,
+  PEMBANGKIT_SAMPAH,
+  SYARAT_KELOMPOK,
   LENCANA_TINGKAT,
   PERLUASAN_H,
   PERLUASAN_W,
@@ -200,16 +205,24 @@ export function bendaMenimpa(s: GameState, x: number, y: number, r: number, kecu
 // ---- v13: Lahan Perluasan (adegan terpisah; benda & alat bertanda zona 'perluasan' tidak ikut aturan tabrakan lahan utama)
 export const diPerluasan = (o: GameState | undefined | null): boolean => o?.zona === 'perluasan';
 
-export function kavlingTerbuka(s: GameState): number {
-  return Math.max(0, Math.min(KAVLING.length, (s.gt_claimed ?? []).length - 1));
+export function kavlingTerbuka(_s: GameState): number {
+  return 1;   // one walled estate, open from the start (no tier lock)
+}
+
+/** Is a footprint of radius r at (x, y) inside the estate wall? Isometric distance: y counts double. */
+export function dalamKawasan(x: number, y: number, r: number): boolean {
+  const P = KAWASAN_POLI.map(([a, b]) => [a, b * 2]);
+  const px = x, py = y * 2, cx = P.reduce((t, q) => t + q[0], 0) / P.length, cy = P.reduce((t, q) => t + q[1], 0) / P.length;
+  for (let i = 0; i < P.length; i++) {
+    const [ax, ay] = P[i], [bx, by] = P[(i + 1) % P.length], len = Math.hypot(bx - ax, by - ay);
+    const d = ((bx - ax) * (py - ay) - (by - ay) * (px - ax)) / len, dc = ((bx - ax) * (cy - ay) - (by - ay) * (cx - ax)) / len;
+    if (Math.sign(d) !== Math.sign(dc) || Math.abs(d) < r) return false;
+  }
+  return true;
 }
 
 export function cekPosisiPerluasan(s: GameState, uid: string | null, x: number, y: number, r: number): string | null {
-  const n = kavlingTerbuka(s);
-  if (!n) return 'Lahan Perluasan belum terbuka. Naikkan tier (mulai Seeker) untuk membuka kavling pertama.';
-  const k = KAVLING.findIndex(K => x - r >= K.x0 && x + r <= K.x1 && y - r / 2 >= K.y0 && y + r / 2 <= K.y1);
-  if (k < 0) return 'Taruh di dalam kavling berpagar (jangan di jalan setapak atau pagar).';
-  if (k >= n) return `Kavling ${KAVLING[k].id} masih terkunci. Terbuka saat kamu mencapai tier ${KAVLING[k].tier}.`;
+  if (!dalamKawasan(x, y, r + 6)) return 'Taruh di dalam tembok kawasan pabrik (bukan di tembok, jalan, atau rumah warga).';
   for (const b of s.benda ?? []) {
     if (diPerluasan(b) && b.uid !== uid && isoDekat(x, y, b.pos[0], b.pos[1], r + rBenda(b))) return 'Menimpa benda lain. Geser sedikit.';
   }
@@ -217,6 +230,38 @@ export function cekPosisiPerluasan(s: GameState, uid: string | null, x: number, 
     if (diPerluasan(m) && m.pos && m.uid !== uid && isoDekat(x, y, m.pos[0], m.pos[1], r + jejakMesin(m.canonical_id))) return 'Menimpa alat lain. Geser sedikit.';
   }
   return null;
+}
+
+/** Electricity from waste flowing to the estate houses: generators standing in the estate whose feedstock unit is there too. */
+export function listrikKawasan(s: GameState) {
+  const ada = new Set((s.machines_owned ?? []).filter((m: GameState) => diPerluasan(m) && m.pos && !m.disimpan).map((m: GameState) => m.canonical_id));
+  let kw = 0;
+  const kurang = new Set<string>();
+  for (const id of ada) {
+    const spek = PEMBANGKIT_SAMPAH[id as string];
+    if (!spek) continue;
+    const [daya, syarat] = spek;
+    if (!syarat.length || syarat.some(q => ada.has(q))) kw += daya;
+    else { const k = SYARAT_KELOMPOK.find(([ids]) => ids[0] === syarat[0]); if (k) kurang.add(k[1]); }
+  }
+  const rumah = Math.min(KAWASAN_RUMAH, Math.floor(kw / KAWASAN_KW_PER_RUMAH));
+  return { kw, rumah, total: KAWASAN_RUMAH, kw_per_rumah: KAWASAN_KW_PER_RUMAH, kurang: [...kurang] };
+}
+
+/** Moves things built on the old 8-plot field into the walled estate, keeping their layout (once per account). */
+export function pindahKeKawasan(s: GameState): void {
+  if (s.kawasan_v) return;
+  s.kawasan_v = 1;
+  const [T, R, , L] = KAWASAN_POLI;
+  const x0 = Math.min(...KAVLING.map(k => k.x0)), x1 = Math.max(...KAVLING.map(k => k.x1));
+  const y0 = Math.min(...KAVLING.map(k => k.y0)), y1 = Math.max(...KAVLING.map(k => k.y1));
+  const peta = (p: [number, number]): [number, number] => {
+    const u = 0.1 + 0.8 * Math.min(1, Math.max(0, (p[0] - x0) / (x1 - x0)));
+    const v = 0.1 + 0.8 * Math.min(1, Math.max(0, (p[1] - y0) / (y1 - y0)));
+    return [Math.round(T[0] + u * (R[0] - T[0]) + v * (L[0] - T[0])), Math.round(T[1] + u * (R[1] - T[1]) + v * (L[1] - T[1]))];
+  };
+  for (const b of s.benda ?? []) if (diPerluasan(b) && Array.isArray(b.pos)) b.pos = peta(b.pos);
+  for (const m of s.machines_owned ?? []) if (diPerluasan(m) && Array.isArray(m.pos)) m.pos = peta(m.pos);
 }
 
 export function cekPosisiPetak(s: GameState, i: number, x: number, y: number): string | null {
@@ -569,6 +614,7 @@ export function migrasiState(raw: GameState | null, cfg: RuntimeConfig = DEFAULT
     for (const [k, val] of Object.entries(statAwal())) {
       if (!(k in raw.stat)) raw.stat[k] = val;
     }
+    pindahKeKawasan(raw);
     const pindah: Record<string, [number, number]> = { '700,480': [520, 470], '780,520': [735, 445], '665,522': [560, 430] };
     for (const t of raw.sampah_liar ?? []) {
       const k = `${t.x},${t.y}`;
@@ -1503,7 +1549,15 @@ export function aksi(s: GameState, payload: GameState, kini: number, cfg: Runtim
   if (nama === 'ganti_kota') throw new Error('Kota dipilih saat awal permainan dan tidak dapat diganti.');
   if (nama === 'intro_selesai') {
     s.intro_selesai = true;
+    if (s.panduan === undefined) s.panduan = 0;   // first arrival: Gaia's step-by-step walkthrough starts (players from before it have no field and are not shown it)
     return 'Selamat bekerja, Penjaga Bumi. Bersihkan lahanmu!';
+  }
+  // Gaia walkthrough progress: step index, 99 = finished or skipped. Menu → Panduan Gaia sends 0 to replay it.
+  if (nama === 'panduan') {
+    const n = Math.trunc(Number(payload.langkah));
+    perlu(Number.isFinite(n) && n >= 0 && n <= 99, 'Langkah panduan tidak valid.');
+    s.panduan = n;
+    return n >= 99 ? 'Panduan Gaia selesai. Petunjuk berikutnya muncul di bar Gaia.' : '';
   }
   if (nama === 'tutup_selebrasi') {
     const cid = String(payload.id ?? '');
@@ -2378,6 +2432,7 @@ export function metaStatis(): Record<string, unknown> {
     karma_tingkat_semua: KARMA_TINGKAT,
     lencana_tingkat: LENCANA_TINGKAT,
     kavling: KAVLING,
+    kawasan_poli: KAWASAN_POLI,
     perluasan_ukuran: [PERLUASAN_W, PERLUASAN_H],
   };
   return _metaStatisCache;
@@ -2427,6 +2482,7 @@ export function ringkasanEkstra(s: GameState, kini: number, cfg: RuntimeConfig =
     karma_sumber: sumberKarma(s),
     karma_tingkat: tingkatKarma(s),
     kavling_terbuka: kavlingTerbuka(s),
+    kawasan_listrik: listrikKawasan(s),
     banjir: (s.hilir ?? []).length >= BANJIR_AMBANG,
     banjir_ambang: BANJIR_AMBANG,
     gudang_terpakai_g: terpakai,

@@ -326,6 +326,23 @@ export const KAVLING: Array<{ id: string; x0: number; y0: number; x1: number; y1
   { id: 'K8', x0: 1205, y0: 560, x1: 1535, y1: 770, tier: 'God' },
 ];
 
+// 6 Dec 2026: Lahan Perluasan is ONE walled build plot inside an industrial-estate neighbourhood (art kawasan_iso.webp drawn
+// over the 1600×900 scene). KAVLING above only describes the old layout, to move things players had already built.
+export const KAWASAN_POLI: Array<[number, number]> = [[810, 160], [1322, 430], [808, 700], [306, 431]];   // inside the wall: top, right, bottom, left
+export const KAWASAN_RUMAH = 11;          // houses around the estate
+export const KAWASAN_KW_PER_RUMAH = 1;    // one village house ≈ 900–1300 VA
+// Electricity from waste: generator canonical_id -> [kW, units that must also stand in the estate to feed it (any one)].
+const DIGESTER = ['WTE-002', 'WTE-003', 'WTE-009', 'WTE-010'];
+const TUNGKU = ['WTE-029', 'WTE-031', 'WTE-032', 'WTE-033', 'WTE-034', 'WTE-035'];
+const GASIFIER = ['WTE-044', 'WTE-045'];
+export const PEMBANGKIT_SAMPAH: Record<string, [number, string[]]> = {
+  'WTE-015': [1, DIGESTER], 'WTE-016': [5, DIGESTER], 'MCH-123': [50, DIGESTER], 'WTE-018': [250, DIGESTER],
+  'WTE-019': [1000, DIGESTER], 'WTE-052': [100, DIGESTER],
+  'WTE-037': [100, TUNGKU], 'WTE-040': [100, TUNGKU], 'WTE-038': [1000, TUNGKU], 'WTE-039': [10000, TUNGKU],
+  'WTE-047': [100, GASIFIER], 'WTE-051': [500, ['WTE-050']], 'MCH-126': [100, []],
+};
+export const SYARAT_KELOMPOK: Array<[string[], string]> = [[DIGESTER, 'digester biogas'], [TUNGKU, 'tungku/insinerator WtE'], [GASIFIER, 'gasifier'], [['WTE-050'], 'landfill gas collection']];
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type GameState = Record<string, any>;
 
