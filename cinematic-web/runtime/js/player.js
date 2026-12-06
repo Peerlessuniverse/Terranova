@@ -30,10 +30,15 @@ for (const c of [ctx, bctx]) {
   const orig = c.drawImage;
   c.drawImage = function (src, ...rest) {
     const v = src && src.vid;
-    if (v && v.ok === true && rest.length <= 4 && v.readyState >= 2 && !state.reduced && curScene) {
+    if (v && v.ok !== false && rest.length <= 4 && v.readyState >= 2 && !state.reduced && curScene) {
       const rate = Math.min(1, (v.duration || curScene.s.total) / curScene.s.total);
       used.set(v, { want: Math.min(curScene.local * rate, Math.max(0, (v.duration || 0) - 0.08)), rate });
-      return orig.call(this, v, ...rest);
+      if (v.ok === true) return orig.call(this, v, ...rest);
+      // not verified yet (tablets/phones give a black frame until the clip actually plays): keep it playing in sync
+      // behind the still and re-probe a few times a second until a real frame comes through
+      const now = performance.now();
+      if (!v.paused && v.currentTime > 0.1 && now - (v.lastProbe || 0) > 250) { v.lastProbe = now; checkFrame(v); }
+      if (v.ok === true) return orig.call(this, v, ...rest);
     }
     return orig.call(this, src, ...rest);
   };
@@ -65,7 +70,8 @@ function checkFrame(v) {
     const d = pctx.getImageData(0, 0, 32, 18).data;
     let max = 0;
     for (let i = 0; i < d.length; i += 4) max = Math.max(max, d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11);
-    v.ok = max > 30;
+    if (max > 30) v.ok = true;
+    else if ((v.probes = (v.probes || 0) + 1) > 40) v.ok = false;   // ~10 s of black while playing: keep the still
   } catch { v.ok = false; }
 }
 function pauseVideos() { for (const v of videos.values()) if (!v.paused) v.pause(); }
