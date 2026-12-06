@@ -966,6 +966,8 @@
 
     if (mode === 'dukung') {   // donation page shown to players (5 Dec 2026: friendlier tiers + clear steps)
       const u = meta.support_urls || {};
+      // "Other amount" only makes sense for a pay-what-you-want link: hide it when admin set a fixed tier link or an old dead slug
+      const lainSah = !!u.support_url && !(u.donasi || []).some(d => d.url === u.support_url) && !/Donasi-Terra-Nova-Granuma-Rp\d{2,3}\.000/.test(u.support_url);
       const TINGKAT = [
         ['🌱', 'Bibit', 'Sapaan kecil yang berarti besar'],
         ['🌿', 'Tunas', 'Bantu Terra Granuma terus tumbuh'],
@@ -981,8 +983,8 @@
           <div><h4>Bantu kami menjaga bumi digital ini tetap hidup</h4>
           <p>Terra Granuma gratis dimainkan. Dukunganmu membantu biaya server dan pengembangan konten edukasi pengelolaan sampah.</p></div></div>
         ${kartu ? `<div class="dn-grid">${kartu}</div>` : ''}
-        ${u.support_url ? `<a class="dn-lain" href="${esc(u.support_url)}" target="_blank" rel="noopener noreferrer">💝 Nominal lain, sesuai keinginanmu ➜</a>` : ''}
-        ${!kartu && !u.support_url ? '<button class="act" disabled>Segera Hadir (tautan belum diatur)</button>' : ''}
+        ${lainSah ? `<a class="dn-lain" href="${esc(u.support_url)}" target="_blank" rel="noopener noreferrer">💝 Nominal lain, sesuai keinginanmu ➜</a>` : ''}
+        ${!kartu && !lainSah ? '<button class="act" disabled>Segera Hadir (tautan belum diatur)</button>' : ''}
         <div class="dn-langkah">
           <div><span>1</span><b>Pilih nominal</b><small>Halaman pembayaran Mayar terbuka di tab baru</small></div>
           <div><span>2</span><b>Bayar dengan mudah</b><small>QRIS, e-wallet, atau transfer bank</small></div>
