@@ -2662,7 +2662,7 @@ document.addEventListener('click', e => {
   // the chosen goods / amount live in lapakPilih (inputs keep stale values across sheet re-renders)
   if (btn.dataset.lpbarang) { lapakPilih.barang = btn.dataset.lpbarang; lapakPilih.gram = 0; if (el('lpHarga')) el('lpHarga').value = ''; renderSheet(); pratinjauHarga(); return; }
   if (btn.dataset.lpgram) { lapakPilih.gram = Number(btn.dataset.lpgram); if (el('lpHarga')) el('lpHarga').value = ''; renderSheet(); pratinjauHarga(); return; }
-  if (btn.dataset.harga !== undefined) {   // price chips: free / half / market / 1.5×
+  if (btn.dataset.harga !== undefined && btn.closest('.harga-pilih') && el('lpHarga')) {   // price chips: free / half / market / 1.5× (not the shop's Beli buttons, which also carry data-harga)
     el('lpHarga').value = String(Math.round(hargaRef(lapakPilih.barang, lapakPilih.gram) * Number(btn.dataset.harga)));
     pratinjauHarga();
     return;
