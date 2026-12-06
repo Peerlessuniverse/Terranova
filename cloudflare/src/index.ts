@@ -136,10 +136,9 @@ async function getActiveConfig(db: D1Database): Promise<RuntimeConfig> {
 }
 
 async function sudahDiterima(db: D1Database, akunId: number): Promise<boolean> {
-  const row = await db.prepare('SELECT data FROM pemain_akun WHERE akun_id=?').bind(akunId).first<{ data: string }>();
-  if (!row) return false;
   try {
-    return Boolean(JSON.parse(row.data).diterima);
+    const row = await db.prepare("SELECT json_extract(data,'$.diterima') AS d FROM pemain_akun WHERE akun_id=?").bind(akunId).first<{ d: number | null }>();
+    return Boolean(row?.d);
   } catch {
     return false;
   }
@@ -194,6 +193,10 @@ async function cobaUlang<T>(fn: () => Promise<T>, kali = 5): Promise<T> {
   }
 }
 
+// fields that only move with the clock, in a way that adds up over separate settlements (see settleWaktu)
+const VOLATIL = new Set(['waktu', 'sesi_terakhir', 'karma', 'detik', '_rev']);
+const sidikState = (s: GameState) => JSON.stringify(s, (k, v) => (VOLATIL.has(k) ? undefined : v));
+
 async function transaksi(db: D1Database, akunId: number, payload?: GameState, key?: string) {
   return cobaUlang(() => transaksiSekali(db, akunId, payload, key));
 }
@@ -204,6 +207,8 @@ async function transaksiSekali(db: D1Database, akunId: number, payload?: GameSta
   const row = await db.prepare('SELECT data FROM pemain_akun WHERE akun_id=?').bind(akunId).first<{ data: string }>();
   const s = row ? migrasiState(JSON.parse(row.data), cfg) : stateAwal(cfg.starter_gc);
   const rev = row ? revDari(JSON.parse(row.data)) : 0;
+  const waktuLama = Number(s.waktu ?? 0);
+  const sigLama = row && !payload ? sidikState(s) : '';
   settleWaktu(s, kini);
   let pesan = '';
   const stmts: D1PreparedStatement[] = [];
@@ -223,9 +228,30 @@ async function transaksiSekali(db: D1Database, akunId: number, payload?: GameSta
     }
   }
   const klaim = autoKlaim(s, kini).map(angkaId);
+  // A plain refresh (/state, every 12 s per open tab) only saves when something besides the clock moved, or at least
+  // once a minute so the play session stays continuous: this cuts D1 writes ~5x with 100 players online.
+  const cukupBaca = sigLama !== '' && klaim.length === 0 && kini - waktuLama < 60 && sidikState(s) === sigLama;
+  if (cukupBaca) return { state: s, meta: ringkasanEkstra(s, kini, cfg), pesan: '', klaim };
   stmts.push(...tulisState(db, akunId, s, rev));
   await db.batch(stmts);
+  if (payload && Math.random() < 0.005) await rapikanTabel(db, kini);
   return { state: s, meta: ringkasanEkstra(s, kini, cfg), pesan: angkaId(pesan), klaim };
+}
+
+// Housekeeping, run now and then from a normal action: receipts only guard against double-sent taps, so the oldest
+// ones are dropped once there are more than RECEIPT_SIMPAN; stale rate-limit rows and expired sessions go too.
+const RECEIPT_SIMPAN = 200_000;
+async function rapikanTabel(db: D1Database, kini: number) {
+  try {
+    await db.batch([
+      db.prepare('DELETE FROM receipt WHERE rowid < (SELECT MAX(rowid) FROM receipt) - ?').bind(RECEIPT_SIMPAN),
+      db.prepare('DELETE FROM rate_limit WHERE waktu < ?').bind(kini - 86_400),
+      db.prepare('DELETE FROM sesi WHERE kedaluwarsa < ?').bind(kini),
+      db.prepare('DELETE FROM alun_hadir WHERE waktu < ?').bind(kini - 3600),
+    ]);
+  } catch {
+    /* housekeeping must never break a player's action */
+  }
 }
 
 async function adminCatat(db: D1Database, actor: string, alasan: string, kini = Date.now() / 1000) {
@@ -257,6 +283,46 @@ function nilaiLb(s: GameState): Record<string, number> {
   };
 }
 
+// Leaderboard rows: only the fields the boards use are read (in SQL, not by parsing every whole save in the Worker),
+// and the result is kept for 15 s per Worker instance, so 100 players opening the board cost one scan.
+type BarisLb = { id: number; username: string; nama: string; kota: string; tier: string; self_made: boolean; nilai: Record<string, number> };
+let lbCache: { t: number; rows: BarisLb[] } | null = null;
+const LB_CACHE_MS = 15_000;
+const J = (path: string) => `json_extract(p.data,'$.${path}')`;
+const JN = (path: string) => `COALESCE(json_array_length(p.data,'$.${path}'),0)`;
+async function barisLb(db: D1Database): Promise<BarisLb[]> {
+  if (lbCache && Date.now() - lbCache.t < LB_CACHE_MS) return lbCache.rows;
+  const res = await db
+    .prepare(
+      `SELECT a.id, a.username, ${J('nama')} AS nama, ${J('kota')} AS kota, ${J('tier')} AS tier, ${J('wallet.self_made_provisional')} AS self_made,
+        ${J('poin')} AS poin, ${J('koin')} AS koin, ${J('total_masuk_g')} AS masuk, ${J('stat.pungut')} AS pungut, ${J('stat.neraca_valid')} AS neraca,
+        ${JN('stat.hari_bersih')} AS hari_bersih, ${J('stat.pulih_unik_g')} AS pulih, ${JN('machines_owned')} AS mesin,
+        ${J('energy.waste_origin_used_wh')} AS e_sampah, ${J('energy.renewable_used_wh')} AS e_baru, ${JN('stat.varietas_panen')} AS varietas,
+        ${J('stat.sungai')} AS sungai, ${J('stat.sungai_apung')} AS apung, ${JN('gt_claimed')} AS gt, ${JN('pr_claimed')} AS pr
+       FROM pemain_akun p JOIN akun a ON a.id = p.akun_id
+       WHERE ${J('diterima')} AND a.id NOT IN (SELECT akun_id FROM blokir)`,
+    )
+    .all<Record<string, number | string | null>>();
+  const n = (v: unknown) => Number(v ?? 0) || 0;
+  const rows = (res.results ?? []).map(r => {
+    const semu: GameState = {
+      poin: n(r.poin), koin: n(r.koin), total_masuk_g: n(r.masuk),
+      stat: { pungut: n(r.pungut), neraca_valid: n(r.neraca), hari_bersih: { length: n(r.hari_bersih) }, pulih_unik_g: n(r.pulih),
+        varietas_panen: { length: n(r.varietas) }, sungai: n(r.sungai), sungai_apung: n(r.apung) },
+      machines_owned: { length: n(r.mesin) }, energy: { waste_origin_used_wh: n(r.e_sampah), renewable_used_wh: n(r.e_baru) },
+      gt_claimed: { length: n(r.gt) }, pr_claimed: { length: n(r.pr) },
+    };
+    return {
+      id: Number(r.id), username: String(r.username ?? ''),
+      nama: String(r.nama || 'Penjaga Bumi').slice(0, 32), kota: String(r.kota || '').slice(0, 32), tier: String(r.tier || ''),
+      self_made: r.self_made === null || r.self_made === undefined ? true : Boolean(r.self_made),
+      nilai: nilaiLb(semu),
+    };
+  });
+  lbCache = { t: Date.now(), rows };
+  return rows;
+}
+
 async function buildLeaderboard(
   db: D1Database,
   boardIn: string,
@@ -272,28 +338,7 @@ async function buildLeaderboard(
       .map(s => s.trim().toLowerCase())
       .filter(Boolean),
   );
-  const res = await db
-    .prepare('SELECT a.id, a.username, p.data FROM pemain_akun p JOIN akun a ON a.id = p.akun_id WHERE a.id NOT IN (SELECT akun_id FROM blokir)')
-    .all<{ id: number; username: string; data: string }>();
-  const data: Array<{ id: number; nama: string; kota: string; tier: string; self_made: boolean; nilai: Record<string, number> }> = [];
-  for (const r of res.results ?? []) {
-    if (hidden.has((r.username ?? '').toLowerCase())) continue;
-    let s: GameState;
-    try {
-      s = JSON.parse(r.data);
-    } catch {
-      continue;
-    }
-    if (!s.diterima) continue;
-    data.push({
-      id: r.id,
-      nama: String(s.nama || 'Penjaga Bumi').slice(0, 32),
-      kota: String(s.kota || '').slice(0, 32),
-      tier: String(s.tier || ''),
-      self_made: Boolean(s.wallet?.self_made_provisional ?? true),
-      nilai: nilaiLb(s),
-    });
-  }
+  const data = (await barisLb(db)).filter(r => !hidden.has(r.username.toLowerCase())).map(({ username: _u, ...r }) => ({ ...r }));
   if (akunId !== null && myState !== null) {
     const idx = data.findIndex(r => r.id === akunId);
     if (idx >= 0) data.splice(idx, 1);
@@ -326,6 +371,16 @@ async function buildLeaderboard(
 }
 
 // ---- Alun-alun Helpers ----
+function jsonAman(teks: string | null): Record<string, unknown> {
+  if (!teks) return {};
+  try {
+    const v = JSON.parse(teks);
+    return v && typeof v === 'object' ? v : {};
+  } catch {
+    return {};
+  }
+}
+
 async function barangToko(db: D1Database, penjualId: number) {
   const res = await db
     .prepare("SELECT id, barang, gram, harga FROM lapak WHERE status='aktif' AND penjual_id=? ORDER BY id")
@@ -342,28 +397,20 @@ async function daftarToko(db: D1Database) {
     .all<{ penjual_id: number; c: number }>();
   const jumlah = new Map<number, number>();
   for (const r of cntRes.results ?? []) jumlah.set(r.penjual_id, Number(r.c));
+  // Only the few public fields are pulled out in SQL: parsing every seller's whole save on each 2-second plaza
+  // poll was the main CPU cost with many players online (beta load check, 6 Dec 2026).
   const res = await db
     .prepare(
-      'SELECT t.penjual_id, t.nama, t.x, t.y, p.data FROM toko t JOIN pemain_akun p ON p.akun_id = t.penjual_id ' +
-        'WHERE t.buka=1 AND t.penjual_id NOT IN (SELECT akun_id FROM blokir) ORDER BY t.diperbarui DESC LIMIT 40',
+      "SELECT t.penjual_id, t.nama, t.x, t.y, json_extract(p.data,'$.nama') AS pnama, json_extract(p.data,'$.papan_lambang') AS lambang, " +
+        "json_extract(p.data,'$.gender') AS gender, json_extract(p.data,'$.avatar') AS avatar FROM toko t JOIN pemain_akun p ON p.akun_id = t.penjual_id " +
+        "WHERE t.buka=1 AND json_extract(p.data,'$.diterima') AND t.penjual_id NOT IN (SELECT akun_id FROM blokir) ORDER BY t.diperbarui DESC LIMIT 40",
     )
-    .all<{ penjual_id: number; nama: string; x: number; y: number; data: string }>();
-  const out = [];
-  for (const r of res.results ?? []) {
-    try {
-      const s = JSON.parse(r.data);
-      if (!s.diterima) continue;
-      const pr = ALUN.profilPublik(s);
-      out.push({
-        penjual: r.penjual_id, nama_toko: r.nama, x: r.x, y: r.y,
-        nama_penjual: pr.nama, lambang: pr.papan_lambang, gender: pr.gender, avatar: pr.avatar,
-        jumlah: jumlah.get(r.penjual_id) ?? 0,
-      });
-    } catch {
-      continue;
-    }
-  }
-  return out;
+    .all<{ penjual_id: number; nama: string; x: number; y: number; pnama: string | null; lambang: string | null; gender: string | null; avatar: string | null }>();
+  return (res.results ?? []).map(r => ({
+    penjual: r.penjual_id, nama_toko: r.nama, x: r.x, y: r.y,
+    nama_penjual: r.pnama ?? 'Penjaga Bumi', lambang: r.lambang ?? 'daun', gender: r.gender ?? 'pria', avatar: jsonAman(r.avatar),
+    jumlah: jumlah.get(r.penjual_id) ?? 0,
+  }));
 }
 
 // ---- Main Worker Fetch Handler ----
@@ -490,11 +537,20 @@ export default {
               uname = `${base.slice(0, 20)}_${suf}`;
             }
             const { salt, hash } = await hashSandi(randomToken() + randomToken());
-            const ins = await env.DB
-              .prepare('INSERT INTO akun(username, email, salt, hash, dibuat) VALUES(?,?,?,?,?)')
-              .bind(uname, email, salt, hash, kini)
-              .run();
-            row = { id: Number(ins.meta.last_row_id), username: uname };
+            for (let coba = 0; !row && coba < 3; coba++) {
+              try {
+                const ins = await env.DB
+                  .prepare('INSERT INTO akun(username, email, salt, hash, dibuat) VALUES(?,?,?,?,?)')
+                  .bind(uname, email, salt, hash, kini)
+                  .run();
+                row = { id: Number(ins.meta.last_row_id), username: uname };
+              } catch {
+                // same e-mail created a moment ago (double click) -> use it; otherwise the name was taken -> new suffix
+                row = await env.DB.prepare('SELECT id, username FROM akun WHERE email = ?').bind(email).first<{ id: number; username: string }>();
+                uname = `${base.slice(0, 15)}_${randomToken().replace(/[^A-Za-z0-9]/g, '').slice(0, 6)}`;
+              }
+            }
+            if (!row) return failRedir('Gagal membuat akun dari Google. Coba lagi.');
           }
           const sessionTok = await buatSesi(env.DB, row.id, kini);
           const headers = new Headers({ Location: `${url.origin}/`, ...SEC_HEADERS });
@@ -595,6 +651,30 @@ export default {
             .all();
           return jsonResp({ items: res.results ?? [] });
         }
+        if (jalan === '/admin/pemain') {   // read-only list of registered players for the admin panel (+ CSV in the client)
+          const akun = await akunDariRequest(env.DB, req, kini);
+          if (!isAdmin(akun, env.TN_ADMIN_USERS)) return jsonResp({ pesan: 'Khusus akun admin.' }, 403);
+          const ringkas = await env.DB
+            .prepare(
+              "SELECT COUNT(*) AS akun, SUM(json_extract(p.data,'$.diterima') IS NOT NULL AND json_extract(p.data,'$.diterima')) AS main, " +
+                "SUM(json_extract(p.data,'$.sesi_terakhir') > ?1) AS aktif_15m, SUM(json_extract(p.data,'$.sesi_terakhir') > ?2) AS aktif_24j, " +
+                'SUM(a.dibuat > ?2) AS baru_24j FROM akun a LEFT JOIN pemain_akun p ON p.akun_id = a.id',
+            )
+            .bind(kini - 900, kini - 86_400)
+            .first<Record<string, number | null>>();
+          const batas = Math.min(1000, Math.max(1, Math.trunc(Number(url.searchParams.get('n') ?? 200)) || 200));
+          const res = await env.DB
+            .prepare(
+              "SELECT a.id, a.username, a.email, a.dibuat, json_extract(p.data,'$.nama') AS nama, json_extract(p.data,'$.kota') AS kota, " +
+                "json_extract(p.data,'$.tier') AS tier, json_extract(p.data,'$.koin') AS koin, json_extract(p.data,'$.sesi_terakhir') AS terakhir, " +
+                "json_extract(p.data,'$.diterima') AS main, (b.akun_id IS NOT NULL) AS diblokir FROM akun a LEFT JOIN pemain_akun p ON p.akun_id = a.id " +
+                'LEFT JOIN blokir b ON b.akun_id = a.id ORDER BY a.dibuat DESC LIMIT ?',
+            )
+            .bind(batas)
+            .all();
+          const n = (k: string) => Number(ringkas?.[k] ?? 0);
+          return jsonResp({ ringkas: { akun: n('akun'), main: n('main'), aktif_15m: n('aktif_15m'), aktif_24j: n('aktif_24j'), baru_24j: n('baru_24j') }, items: res.results ?? [] });
+        }
         if (jalan === '/admin/blokir') {
           const akun = await akunDariRequest(env.DB, req, kini);
           if (!isAdmin(akun, env.TN_ADMIN_USERS)) return jsonResp({ pesan: 'Khusus akun admin.' }, 403);
@@ -677,13 +757,15 @@ export default {
         if (jalan === '/masuk') {
           const ip = clientIp(req);
           const batas = kini - 600;
-          await env.DB.prepare('DELETE FROM rate_limit WHERE kunci = ? AND waktu < ?').bind(`login:${ip}`, batas).run();
-          const cnt = await env.DB
-            .prepare('SELECT COUNT(*) AS c FROM rate_limit WHERE kunci = ? AND waktu >= ?')
-            .bind(`login:${ip}`, batas)
-            .first<{ c: number }>();
-          perlu(Number(cnt?.c ?? 0) < 8, 'Terlalu banyak percobaan masuk. Coba lagi dalam 10 menit.');
           const login = String(data.login ?? '').trim();
+          // failed logins are counted per network + account (8 per 10 min) and per network overall (60 per 10 min):
+          // a whole class on one school Wi-Fi no longer locks each other out after a few typos.
+          const kunciAkun = `login:${ip}:${login.toLowerCase().slice(0, 80)}`, kunciIp = `loginip:${ip}`;
+          const cnt = await env.DB
+            .prepare('SELECT SUM(kunci = ?) AS a, SUM(kunci = ?) AS b FROM rate_limit WHERE kunci IN (?, ?) AND waktu >= ?')
+            .bind(kunciAkun, kunciIp, kunciAkun, kunciIp, batas)
+            .first<{ a: number | null; b: number | null }>();
+          perlu(Number(cnt?.a ?? 0) < 8 && Number(cnt?.b ?? 0) < 60, 'Terlalu banyak percobaan masuk. Coba lagi dalam 10 menit.');
           const sandi = String(data.password ?? '');
           const row = await env.DB
             .prepare('SELECT id, username, salt, hash FROM akun WHERE username = ? OR email = ?')
@@ -691,7 +773,10 @@ export default {
             .first<{ id: number; username: string; salt: string; hash: string }>();
           const ver = row ? await cekSandi(sandi, row.salt, row.hash) : { ok: false, needsUpgrade: false };
           if (!row || !ver.ok) {
-            await env.DB.prepare('INSERT INTO rate_limit(kunci, waktu) VALUES(?,?)').bind(`login:${ip}`, kini).run();
+            await env.DB.batch([
+              env.DB.prepare('INSERT INTO rate_limit(kunci, waktu) VALUES(?,?)').bind(kunciAkun, kini),
+              env.DB.prepare('INSERT INTO rate_limit(kunci, waktu) VALUES(?,?)').bind(kunciIp, kini),
+            ]);
             throw new Error('Nama pengguna/email atau kata sandi salah.');
           }
           const bl = await env.DB.prepare('SELECT alasan FROM blokir WHERE akun_id=?').bind(row.id).first<{ alasan: string }>();
@@ -778,18 +863,22 @@ export default {
 
         // ---- Alun-alun POST routes
         if (jalan === '/alun/hadir') {
-          const mySt = await bacaState(env.DB, akun.id);
-          perlu(mySt !== null && mySt.diterima, 'Terima panggilan Gaia dahulu.');
-          await env.DB.prepare('DELETE FROM alun_hadir WHERE waktu < ?').bind(kini - ALUN.HADIR_DETIK * 4).run();
+          const lengkap = data.lengkap !== false;
+          // the full save (with time settlement) is only needed for the "my booth" part of a full poll
+          const mySt = lengkap ? await bacaState(env.DB, akun.id) : null;
+          perlu(lengkap ? mySt !== null && mySt.diterima : await sudahDiterima(env.DB, akun.id), 'Terima panggilan Gaia dahulu.');
+          if (Math.random() < 0.1) await env.DB.prepare('DELETE FROM alun_hadir WHERE waktu < ?').bind(kini - ALUN.HADIR_DETIK * 4).run();
           const aktifRes = await env.DB
             .prepare('SELECT akun_id, ruang, x, y, waktu FROM alun_hadir WHERE waktu >= ?')
             .bind(kini - ALUN.HADIR_DETIK)
             .all<{ akun_id: number; ruang: number; x: number; y: number; waktu: number }>();
           const isi = new Map<number, number>();
           let lamaRuang: number | null = null;
+          let barisSaya: { x: number; y: number; waktu: number } | null = null;
           for (const r of aktifRes.results ?? []) {
             if (r.akun_id === akun.id) {
               lamaRuang = r.ruang;
+              barisSaya = r;
             } else {
               isi.set(r.ruang, (isi.get(r.ruang) ?? 0) + 1);
             }
@@ -808,27 +897,40 @@ export default {
           }
           const px = Math.max(0, Math.min(1600, Math.trunc(Number(data.x ?? 640))));
           const py = Math.max(0, Math.min(900, Math.trunc(Number(data.y ?? 420))));
-          await env.DB
-            .prepare('INSERT OR REPLACE INTO alun_hadir(akun_id, ruang, x, y, waktu) VALUES(?,?,?,?,?)')
-            .bind(akun.id, ruang, px, py, kini)
-            .run();
+          // standing still: refresh the presence row only every 8 s (presence lasts HADIR_DETIK = 15 s)
+          const diam = barisSaya !== null && ruang === lamaRuang && barisSaya.x === px && barisSaya.y === py && kini - barisSaya.waktu < 8;
+          if (!diam) {
+            await env.DB
+              .prepare('INSERT OR REPLACE INTO alun_hadir(akun_id, ruang, x, y, waktu) VALUES(?,?,?,?,?)')
+              .bind(akun.id, ruang, px, py, kini)
+              .run();
+          }
           isi.set(ruang, (isi.get(ruang) ?? 0) + 1);
           const toko = await daftarToko(env.DB);
           const jaga = new Set(toko.map(t => t.penjual));
           const sameRoomIds = (aktifRes.results ?? []).filter(r => r.akun_id !== akun.id && r.ruang === ruang && !jaga.has(r.akun_id));
-          const pemain = [];
-          for (const r of sameRoomIds) {
-            const st = await bacaState(env.DB, r.akun_id);
-            if (st && st.diterima) {
-              const p = ALUN.profilPublik(st);
-              pemain.push({ id: r.akun_id, x: r.x, y: r.y, nama: p.nama, gender: p.gender, avatar: p.avatar, tier: p.tier });
+          // one query for everybody in the room (was one full-save read + settlement per player, 2 D1 calls each)
+          const pemain: Array<Record<string, unknown>> = [];
+          if (sameRoomIds.length) {
+            const posisi = new Map(sameRoomIds.map(r => [r.akun_id, r]));
+            const ph = sameRoomIds.map(() => '?').join(',');
+            const prof = await env.DB
+              .prepare(
+                "SELECT akun_id, json_extract(data,'$.nama') AS nama, json_extract(data,'$.gender') AS gender, json_extract(data,'$.avatar') AS avatar, " +
+                  `json_extract(data,'$.tier') AS tier FROM pemain_akun WHERE akun_id IN (${ph}) AND json_extract(data,'$.diterima')`,
+              )
+              .bind(...sameRoomIds.map(r => r.akun_id))
+              .all<{ akun_id: number; nama: string | null; gender: string | null; avatar: string | null; tier: string | null }>();
+            for (const p of prof.results ?? []) {
+              const r = posisi.get(p.akun_id)!;
+              pemain.push({ id: p.akun_id, x: r.x, y: r.y, nama: p.nama ?? 'Penjaga Bumi', gender: p.gender ?? 'pria', avatar: jsonAman(p.avatar), tier: p.tier ?? 'Awaken' });
             }
           }
           const out: Record<string, unknown> = {
             saya: akun.id, pemain, toko, ruang, maks_ruang: RUANG_MAKS,
             ruang_daftar: [...isi.entries()].sort((a, b) => a[0] - b[0]).map(([no, count]) => ({ no, isi: count })),
           };
-          if (data.lengkap !== false) {
+          if (lengkap && mySt) {
             const milik = await env.DB.prepare('SELECT nama, x, y, buka FROM toko WHERE penjual_id=?').bind(akun.id).first<{ nama: string; x: number; y: number; buka: number }>();
             out.toko_saya = milik ? { nama: milik.nama, x: milik.x, y: milik.y, buka: Boolean(milik.buka) } : null;
             out.barang_saya = await barangToko(env.DB, akun.id);
@@ -1154,6 +1256,9 @@ export default {
         }
         if (payload.aksi === 'sandbox_topup' && !isAdmin(akun, env.TN_ADMIN_USERS)) {
           return jsonResp({ pesan: 'Toko GC Sandbox hanya untuk admin.' }, 403);
+        }
+        if (payload.aksi === 'reset_sim' && !isAdmin(akun, env.TN_ADMIN_USERS)) {
+          return jsonResp({ pesan: 'Reset simulasi hanya untuk admin.' }, 403);
         }
         const hasil = await transaksi(env.DB, akun.id, payload, key);
         return jsonResp(hasil);

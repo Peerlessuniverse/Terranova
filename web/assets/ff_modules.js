@@ -322,6 +322,37 @@
     return res.ok;
   }
   // blocked accounts (moderation): list + unblock; blocking itself is done from a player's profile or booth
+  // 👥 Data Pemain (admin): who registered, who started playing, who is online; CSV download for a spreadsheet
+  const dpm = { data: null, buka: false };
+  async function loadPemainAdmin() {
+    const r = await fetch('/admin/pemain?n=1000', { credentials: 'same-origin' });
+    dpm.data = r.ok ? await r.json() : { ringkas: {}, items: [] };
+    window.renderSheet && window.renderSheet();
+  }
+  const waktuLengkap = t => t ? new Date(t * 1000).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '–';
+  function unduhPemainCsv() {
+    const rows = (dpm.data && dpm.data.items) || [];
+    const kol = ['id', 'username', 'email', 'terdaftar', 'nama_karakter', 'kota', 'tier', 'saldo_gc', 'terakhir_main', 'sudah_main', 'diblokir'];
+    const q = v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+    const iso = t => t ? new Date(t * 1000).toISOString() : '';
+    const isi = [kol.join(',')].concat(rows.map(r => [r.id, r.username, r.email, iso(r.dibuat), r.nama, r.kota, r.tier, Math.trunc(r.koin || 0), iso(r.terakhir), r.main ? 'ya' : 'belum', r.diblokir ? 'ya' : ''].map(q).join(',')));
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([String.fromCharCode(0xfeff) + isi.join(String.fromCharCode(10))], { type: 'text/csv;charset=utf-8' }));
+    a.download = `pemain_terragranuma_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+  function pemainAdmin() {
+    if (!dpm.data) { loadPemainAdmin(); return '<h4 class="sh-sub">👥 Data Pemain</h4><p class="sh-note">Memuat…</p>'; }
+    const R = dpm.data.ringkas || {}, items = dpm.data.items || [], tampil = dpm.buka ? items : items.slice(0, 10);
+    const kotak = (n, l) => `<div class="card-box"><b style="font-size:20px">${Number(n || 0).toLocaleString('id-ID')}</b><small>${l}</small></div>`;
+    return `<h4 class="sh-sub">👥 Data Pemain</h4>
+      <div class="grid">${kotak(R.akun, 'Akun terdaftar')}${kotak(R.main, 'Sudah mulai bermain')}${kotak(R.aktif_15m, 'Aktif 15 menit terakhir')}${kotak(R.aktif_24j, 'Aktif 24 jam terakhir')}${kotak(R.baru_24j, 'Daftar 24 jam terakhir')}</div>
+      <div class="menu-row"><button type="button" id="dpmCsv">⬇️ Unduh CSV (${items.length} akun)</button><button type="button" id="dpmMuat">🔄 Muat ulang</button></div>
+      ${items.length ? `<div class="grid">${tampil.map(x => `<div class="card-box"><b>${esc(x.username)}${x.diblokir ? ' · ⛔' : ''}</b><small>${esc(x.email || '')}</small>
+        <small>${x.main ? `${esc(x.nama || '')} · ${esc(x.kota || '')} · ${esc(x.tier || '')} · ${Math.trunc(x.koin || 0).toLocaleString('id-ID')} GC` : 'Belum menyelesaikan pembuatan karakter'}</small>
+        <small>Daftar ${waktuLengkap(x.dibuat)} · terakhir main ${waktuLengkap(x.terakhir)}</small></div>`).join('')}</div>
+        ${items.length > 10 ? `<button type="button" id="dpmSemua">${dpm.buka ? '▲ Ringkas' : `▼ Tampilkan semua (${items.length})`}</button>` : ''}` : '<p class="sh-note">Belum ada akun.</p>'}`;
+  }
   const blk = { data: null };
   async function loadBlokir() {
     const r = await fetch('/admin/blokir', { credentials: 'same-origin' });
@@ -1052,13 +1083,13 @@
         </div>
         <div class="menu-row">
           <button type="button" id="admSave">💾 Terbitkan Versi Config</button>
-          <button type="button" id="admStress">🧪 Reset Akun ke Stress Test 100k GC</button>
           <a href="/ending" target="_blank" rel="noopener"><button type="button">🎬 Pratinjau Ending</button></a>
           ${c.version > 1 ? `<button type="button" id="admRollback" data-ver="${c.version - 1}">↩️ Rollback ke v${c.version - 1}</button>` : ''}
         </div>
         ${donasiAdmin()}
         ${sponsorAdmin()}
         ${eventAdmin()}
+        ${pemainAdmin()}
         ${blokirAdmin()}
         ${kotakMasukan}
         ${d && d.audit ? `<h4 class="sh-sub">Audit Log Terbaru</h4>${d.audit.slice(0, 5).map(a => `<small style="display:block;color:var(--muted)">v${a.version} · ${esc(a.actor)} — ${esc(a.reason)}</small>`).join('')}` : ''}`;
@@ -1181,6 +1212,9 @@
       if (spon.yakin !== id) { spon.yakin = id; window.renderSheet && window.renderSheet(); return; }
       kirimSponsor('hapus', { id }); return;
     }
+    if (b.id === 'dpmCsv') { unduhPemainCsv(); return; }
+    if (b.id === 'dpmMuat') { dpm.data = null; loadPemainAdmin(); return; }
+    if (b.id === 'dpmSemua') { dpm.buka = !dpm.buka; window.renderSheet && window.renderSheet(); return; }
     if (b.id === 'admSave') {
       const res = await fetch('/admin/config', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -1196,13 +1230,6 @@
       const d = await res.json();
       if (document.getElementById('status')) document.getElementById('status').textContent = d.pesan || 'Rollback selesai.';
       loadAdmin(); return;
-    }
-    if (b.id === 'admStress') {
-      if (confirm('Reset akun ini ke skenario Stress Test 100.000 GC?')) {
-        await window.TN_SEND({ aksi: 'reset_sim', starter_gc: 100000 });
-        location.href = '/';
-      }
-      return;
     }
     if (b.dataset.fbkat) { fbKirim.kat = b.dataset.fbkat; window.renderSheet && window.renderSheet(); return; }
     if (b.dataset.fbbaru) { fbKirim.terkirim = 0; window.renderSheet && window.renderSheet(); return; }

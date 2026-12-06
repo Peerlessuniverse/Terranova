@@ -63,6 +63,8 @@ import {
   KOMPOSISI_KEMASAN,
   KOTA_SAH,
   KREASI,
+  PIROLISIS,
+  KAWASAN_SYARAT_BBM_G,
   LABEL_SAMPAH,
   LAMBANG_PAPAN,
   MESIN_TIDAK_DIPASANG,
@@ -557,7 +559,7 @@ export function stateAwal(starterGc = 1_000_000): GameState {
     campuran_g: 0, campuran_fraksi: { organik: 0, plastik: 0, kertas: 0, logam_kaca: 0, residu: 0, B3: 0 },
     organik_g: 0, plastik_g: 0, kertas_g: 0, logam_kaca_g: 0, residu_g: 0,
     b3_g: 0, b3_jemput: null, kreasi: {}, benda: [], benda_seq: 0,
-    kompos_g: 0, pelet_g: 0, pot_g: 0, uap_terkendali_g: 0, b3_serah_g: 0,
+    kompos_g: 0, pelet_g: 0, pot_g: 0, bbm_ml: 0, uap_terkendali_g: 0, b3_serah_g: 0,
     terjual_g: 0, dipakai_kebun_g: 0, dimakan_g: 0, biomassa_panen_g: 0,
     backlog_tpa_g: 0, total_masuk_g: 0, env_ledger_debit_g: 0,
     wallet: { earned_gc: 0, operating_profit_gc: 0, grant_gc: 0, topup_sandbox_gc: 0, expenses_gc: 0, self_made_provisional: true },
@@ -662,7 +664,8 @@ export function gudangTerpakaiG(s: GameState): number {
   const organikDiBak = Math.min(s.organik_g, BAK_ORGANIK_G * (alatAktif(s)['MCH-007'] ?? 0));
   return (
     s.campuran_g + s.organik_g - organikDiBak + s.plastik_g + s.kertas_g + s.logam_kaca_g +
-    s.residu_g + s.b3_g + s.kompos_g + s.pelet_g + s.pot_g + panenG + kreasiStokG(s)
+    s.residu_g + s.b3_g + s.kompos_g + s.pelet_g + s.pot_g + panenG + kreasiStokG(s) +
+    Math.round((s.bbm_ml ?? 0) * PIROLISIS.gram_per_ml)
   );
 }
 
@@ -1411,6 +1414,8 @@ function lahanLamaJalan(s: GameState): boolean {
 const levelLencana = (s: GameState, p: { id: string; level: number }) => Math.max(p.level, Math.trunc(s.lencana_level?.[p.id] ?? 0));
 
 /** Progress toward the estate, for the client checklist. */
+const bbmOk = (s: GameState) => (s.stat?.bbm_plastik_g ?? 0) >= KAWASAN_SYARAT_BBM_G;
+
 export function syaratKawasan(s: GameState) {
   const daftar = daftarPencapaian(s);
   const jaga = s.kawasan_jaga ?? { n: 0 };
@@ -1421,6 +1426,7 @@ export function syaratKawasan(s: GameState) {
     emas: daftar.filter(p => levelLencana(s, p) >= 3).length, emas_total: daftar.length,
     karma: Number(s.karma ?? 0), karma_maks: KAWASAN_KARMA_MAKS, lahan_ok: lahanLamaJalan(s),
     hari: Math.trunc(jaga.n ?? 0), hari_syarat: KAWASAN_HARI_JAGA,
+    bbm_g: Math.trunc(s.stat?.bbm_plastik_g ?? 0), bbm_syarat: KAWASAN_SYARAT_BBM_G, bbm_ok: bbmOk(s),
   };
 }
 
@@ -1441,7 +1447,12 @@ function cekKawasan(s: GameState, kini: number, daftar: ReturnType<typeof daftar
       pesan.push(`🏅 Semua lencana Emas! Kumpulkan ${syarat} GC untuk menjadi kandidat Kawasan Pabrik.`);
     }
   }
-  if (!s.kawasan_kandidat && semuaEmas && s.kawasan_gc_ok) {
+  const bbmSiap = bbmOk(s);
+  if (!s.kawasan_kandidat && semuaEmas && s.kawasan_gc_ok && !bbmSiap && !s.notif_bbm_syarat) {
+    s.notif_bbm_syarat = true;
+    pesan.push(`⛽ Satu syarat lagi untuk menjadi kandidat Gaia: olah ${fmtId(KAWASAN_SYARAT_BBM_G / 1000)} kg plastik menjadi BBM di kios Kang Ujang, Pasar Kota.`);
+  }
+  if (!s.kawasan_kandidat && semuaEmas && s.kawasan_gc_ok && bbmSiap) {
     s.kawasan_kandidat = true;
     s.kawasan_jaga = { n: 0, hari: -1 };
     pushCelebration(s, 'lahan', 'Kandidat pilihan Gaia', `Gaia menimbangmu untuk Kawasan Pabrik. Jaga karma di bawah ${KAWASAN_KARMA_MAKS}% dan tetap rawat lahan lamamu selama ${KAWASAN_HARI_JAGA} hari bermain.`, 5, kini);
@@ -1458,6 +1469,14 @@ function cekKawasan(s: GameState, kini: number, daftar: ReturnType<typeof daftar
     if (h !== j.hari) { j.n = Math.trunc(j.n ?? 0) + 1; j.hari = h; }
   }
   s.kawasan_jaga = j;
+  if (j.n >= KAWASAN_HARI_JAGA && !bbmSiap) {
+    // candidates named before the fuel rule existed still have to finish it before the estate opens
+    if (!s.notif_bbm_syarat) {
+      s.notif_bbm_syarat = true;
+      pesan.push(`⛽ Pengamatan Gaia sudah ${KAWASAN_HARI_JAGA} hari. Tinggal satu syarat: olah ${fmtId(KAWASAN_SYARAT_BBM_G / 1000)} kg plastik menjadi BBM di kios Kang Ujang.`);
+    }
+    return;
+  }
   if (j.n >= KAWASAN_HARI_JAGA) {
     s.kawasan_buka = true;
     truKawasan(s, kini);
@@ -1489,6 +1508,32 @@ function aksiBenda(s: GameState, nama: string, payload: GameState, kini: number)
     s.poin += Math.round((r.berat_g / 50) * vitalityMultiplier(s));
     recordCleanDay(s, kini);
     return `${r.ik} ${r.nama} selesai dibuat dan disimpan di gudang (-${fmtId(r.jasa)} GC jasa). Pasang di lahan atau jual di Alun-alun.`;
+  }
+
+  if (nama === 'pirolisis') {
+    const P = PIROLISIS;
+    const bisa = Math.min(P.maks_batch, Math.floor((s.plastik_g ?? 0) / P.batch_plastik_g), Math.floor(s.koin / P.jasa));
+    const n = Math.min(bisa, Math.max(1, Math.trunc(Number(payload.batch ?? 1)) || 1));
+    perlu((s.plastik_g ?? 0) >= P.batch_plastik_g, `Perlu minimal ${fmtId(P.batch_plastik_g / 1000)} kg plastik terpilah untuk satu kali suling.`);
+    perlu(s.koin >= P.jasa, `Ongkos jasa reaktor ${fmtId(P.jasa)} GC. Saldo belum cukup.`);
+    const pakai = n * P.batch_plastik_g, ml = n * P.hasil_ml, arang = n * P.arang_g, jasa = n * P.jasa;
+    s.plastik_g -= pakai;
+    s.bbm_ml = (s.bbm_ml ?? 0) + ml;
+    s.residu_g += arang;
+    s.koin -= jasa;
+    s.wallet.expenses_gc += jasa;
+    s.stat.bbm_plastik_g = (s.stat.bbm_plastik_g ?? 0) + pakai;
+    s.stat.bbm_ml = (s.stat.bbm_ml ?? 0) + ml;
+    s.stat.pulih_unik_g += pakai - arang;
+    catatBatch(s);
+    ubahKarma(s, -KARMA_TURUN.olah);
+    s.poin += Math.round((pakai / 100) * vitalityMultiplier(s));
+    recordCleanDay(s, kini);
+    const tot = s.stat.bbm_plastik_g;
+    const syarat = s.kawasan_buka ? '' : tot >= KAWASAN_SYARAT_BBM_G
+      ? ' ✅ Syarat BBM untuk Gaia terpenuhi!'
+      : ` Syarat Gaia: ${fmtId(Math.floor(tot / 1000))}/${fmtId(KAWASAN_SYARAT_BBM_G / 1000)} kg.`;
+    return `⛽ ${fmtId(pakai / 1000)} kg plastik disuling menjadi ${(ml / 1000).toLocaleString('id-ID')} L BBM (+${fmtId(arang)} g arang ke residu, -${fmtId(jasa)} GC jasa).${syarat}`;
   }
 
   if (nama === 'ambil_bak') {
@@ -2428,7 +2473,7 @@ export function aksi(s: GameState, payload: GameState, kini: number, cfg: Runtim
     catatJualProduksi(s);
     s.pernah_jual = true;
     updateWealthAndMilestones(s, kini);
-    return `Penjualan ${minG} g ${barang} berhasil (+${fmtId(harga)} GC${bonusGc ? ` + ${fmtId(bonusGc)} GC bonus` : ''}).${eventGc ? ` 🎉 Bonus event Mitra Hijau +${evPct}%.` : ''}${catatanKarma(s)}`;
+    return `Penjualan ${barang === 'bbm' ? '1 L BBM plastik' : `${minG} g ${barang}`} berhasil (+${fmtId(harga)} GC${bonusGc ? ` + ${fmtId(bonusGc)} GC bonus` : ''}).${eventGc ? ` 🎉 Bonus event Mitra Hijau +${evPct}%.` : ''}${catatanKarma(s)}`;
   }
 
   // ---- Claim GT / PR / Sandbox Top-Up
@@ -2635,6 +2680,7 @@ export function ringkasanEkstra(s: GameState, kini: number, cfg: RuntimeConfig =
     petak_geo: { r: PETAK_R, dy: PETAK_DY },
     crop_langka: loadSeed().crops.filter(c => c.rare).map(c => c.id),
     kreasi: KREASI,
+    pirolisis: PIROLISIS,
     pot: { berat_g: POT_BERAT_G, r: POT_R, tumbuh: POT_TUMBUH, hasil: POT_HASIL },
     harga_gudang: s.gudang_upgrade < HARGA_GUDANG_REALISTIS.length ? HARGA_GUDANG_REALISTIS[s.gudang_upgrade] : null,
     harga_produk: hargaProd,

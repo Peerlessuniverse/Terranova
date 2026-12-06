@@ -14,3 +14,8 @@ Asset/Tera Nova song/
 
 # Saran & masukan launch beta (catatan lokal, tidak ikut ke GitHub)
 Evaluasi/
+
+# rahasia lokal
+.env
+.env.*
+.dev.vars

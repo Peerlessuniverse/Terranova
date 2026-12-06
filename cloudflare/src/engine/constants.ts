@@ -191,11 +191,16 @@ export const KREASI: Record<string, KreasiDef> = {
   batako: { nama: 'Batako Residu Aman', ik: '🧱', bahan: { residu_g: 3000 }, jasa: 6000, ref: 30000, r: 22, info: 'Residu halus non-B3 dicampur semen dan dipadatkan menjadi batako. Residu tidak lagi ke TPA.', berat_g: 3000 },
 };
 
+// Plastic-to-fuel (pyrolysis) at Kang Ujang's kiosk: 5 kg clean PP/PE/PS -> ~3.5 L oil (≈70%), ~0.5 kg char (to residue);
+// the rest is gas that is burned to heat the reactor. Sold per litre; the plastic processed counts toward Gaia's estate path.
+export const PIROLISIS = { batch_plastik_g: 5_000, hasil_ml: 3_500, arang_g: 500, jasa: 7_000, maks_batch: 10, gram_per_ml: 0.78 };
+export const KAWASAN_SYARAT_BBM_G = 100_000;
+
 export const POT_BERAT_G = 850;
 export const POT_R = 14;
 export const POT_TUMBUH = 0.6;
 export const POT_HASIL = 0.5;
-export const AKSI_BENDA = new Set(['buat_kreasi', 'pasang_benda', 'pindah_benda', 'simpan_benda', 'tanam_pot', 'panen_pot', 'ambil_bak']);
+export const AKSI_BENDA = new Set(['buat_kreasi', 'pasang_benda', 'pindah_benda', 'simpan_benda', 'tanam_pot', 'panen_pot', 'ambil_bak', 'pirolisis']);
 
 export const PILAH_DASAR_G = 5_000;
 export const PILAH_PER_MEJA_G = 5_000;
@@ -215,6 +220,7 @@ export const HARGA_PRODUK_REALISTIS: Record<string, [string, number, number]> = 
   pot: ['pot_g', 850, 14000],
   kertas: ['kertas_g', 1000, 2400],
   logam: ['logam_kaca_g', 1000, 6500],
+  bbm: ['bbm_ml', 1000, 9000],
 };
 
 export const HARGA_PETAK_REALISTIS = [150_000, 300_000, 500_000];

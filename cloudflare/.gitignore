@@ -3,3 +3,4 @@ public/
 .wrangler/
 src/data/catalog_seed.json
 worker-configuration.d.ts
+.dev.vars

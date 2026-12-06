@@ -994,7 +994,7 @@ async function send(payload) {
       spawnBurst(av.x, av.y - 60, payload.aksi.startsWith('jual_') ? '#f4c430' : '#7bd88f');
     }
   } catch {
-    el('status').textContent = 'Koneksi ke server lokal terputus. Coba lagi.';
+    el('status').textContent = '📶 Koneksi ke server terputus. Coba lagi sebentar.';
   } finally {
     busy = false;
   }
@@ -1005,7 +1005,7 @@ async function send(payload) {
 let META_STATIS = null;
 async function muatMetaStatis() {
   if (META_STATIS) return;
-  try { META_STATIS = await (await fetch('/meta-statis', { credentials: 'same-origin' })).json(); } catch { META_STATIS = {}; }
+  try { const r = await fetch('/meta-statis', { credentials: 'same-origin' }); if (r.ok) META_STATIS = await r.json(); } catch { /* retried on the next state load */ }
 }
 function hidrasiMeta(m) {
   if (!m || !META_STATIS) return m;
@@ -1025,6 +1025,7 @@ async function fetchState() {
     const res = await fetch('/state', { credentials: 'same-origin' });
     if (res.status === 401) { location.href = '/'; return; }
     const data = await res.json();
+    if (!res.ok || !data.state) throw new Error(data.pesan || 'server');
     if (!data.state.diterima) { location.href = '/'; return; }  // landing page plays the cinematic first
     const first = !state;
     state = data.state; meta = hidrasiMeta(data.meta); received = Date.now();
@@ -1036,7 +1037,9 @@ async function fetchState() {
     if (first) setTimeout(kedip, 600);
     if (first) el('status').textContent = `Lahan ${state.kota} · Saldo ${state.koin.toLocaleString('id-ID')} GC · kumpulkan & olah sampah`;
   } catch {
-    el('status').textContent = 'Gagal memuat state server lokal.';
+    // busy server or a dropped connection: keep the last known yard and try again shortly (first load retries too)
+    el('status').textContent = state ? '📶 Koneksi ke server tersendat. Mencoba lagi…' : '📶 Memuat data permainan… mencoba lagi.';
+    clearTimeout(fetchState._ulang); fetchState._ulang = setTimeout(fetchState, state ? 5000 : 2500);
   }
 }
 
@@ -1063,8 +1066,8 @@ const KIOS = [
   { id: 'bengkel', ik: '🔧', nama: 'Mas Joko', peran: 'Bengkel Alat', judul: '🔧 Bengkel Alat Daur Ulang', x: 505, y: 352, spr: 'pedagang_5', alt: 'npc_1', kanopi: ['#2f6fc0', '#dbe8f6'], barang: ['🛢️', '⚙️', '🔧'],
     salam: 'Komposter, meja pilah, rak, pencacah... alat kerjamu ada di sini.', kind: 'machine', cat: 'pengumpulan|organik|plastik|kertas|logam|tekstil|jelantah|energi dan pengendalian' },
   { id: 'transformasi', ik: '🪑', nama: 'Kang Ujang', peran: 'Transformasi Sampah', judul: '🪑 Transformasi Sampah', x: 668, y: 262, spr: 'player_5', alt: 'npc_5', tagDx: -70, emo: '🧑‍🔧',
-    orang: { avatar: { baju: 'coklat', kaos: 'kuning', sepatu: 'hitam', rambut: 'hitam', kulit: 'sawo_matang' }, gender: 'pria' }, kanopi: ['#c23b32', '#2f6fc0'], barang: ['🪑', '🛞', '🧱'],
-    salam: 'Sampah terpilahmu bisa jadi kursi, meja ban bekas, sampai paving dan batako yang aman!' },
+    orang: { avatar: { baju: 'coklat', kaos: 'kuning', sepatu: 'hitam', rambut: 'hitam', kulit: 'sawo_matang' }, gender: 'pria' }, kanopi: ['#c23b32', '#2f6fc0'], barang: ['🪑', '⛽', '🧱'],
+    salam: 'Sampah terpilahmu bisa jadi kursi, meja ban bekas, paving, batako, sampai BBM dari plastik!' },
   { id: 'energi', ik: '☀️', nama: 'Bu Ratna', peran: 'Toko Energi', judul: '☀️ Toko Energi Terbarukan', x: 540, y: 705, spr: 'pedagang2_2', alt: 'npc_4', kanopi: ['#e07b1f', '#fde7c8'], barang: ['☀️', '🔋', '💡'],
     salam: 'Panel surya, mikrohidro, baterai, dan biogas untuk lahanmu.', kind: 'machine', cat: 'surya|angin|hidro|penyimpanan dan distribusi|waste-to-energy|panas dan riset|rumah tangga' },
   { id: 'peneliti', ik: '🎓', nama: 'Prof. Hadi', peran: 'Pojok Peneliti', judul: '🎓 Pojok Peneliti', x: 1190, y: 752, spr: 'pedagang_7', alt: 'npc_1', kanopi: ['#7d4cc0', '#ece0fb'], barang: ['📚', '🔬', '📜'],
@@ -1281,11 +1284,11 @@ function dalamKawasanKlien(x, y, r) {   // mirror of the server rule dalamKawasa
 const listrikKaw = () => (meta && meta.kawasan_listrik) || { kw: 0, rumah: 0, total: RUMAH_KAW.length, kw_per_rumah: 1, kurang: [] };
 const kavlingDef = () => [];
 const kavTerbuka = () => (meta && meta.kavling_terbuka ? 1 : 0);
-const syaratKaw = () => (meta && meta.kawasan_syarat) || { gc: 0, gc_syarat: 10000000, emas: 0, emas_total: 8, karma: 0, karma_maks: 20, hari: 0, hari_syarat: 30 };
+const syaratKaw = () => (meta && meta.kawasan_syarat) || { gc: 0, gc_syarat: 10000000, emas: 0, emas_total: 8, karma: 0, karma_maks: 20, hari: 0, hari_syarat: 30, bbm_g: 0, bbm_syarat: 100000 };
 function ringkasKunci() {
   const K = syaratKaw();
-  if (K.kandidat) return `🌏 Kandidat Gaia · hari ${K.hari}/${K.hari_syarat}`;
-  return `Terkunci · ${(K.gc_ok ? 1 : 0) + (K.emas >= K.emas_total ? 1 : 0)}/2 syarat kandidat`;
+  if (K.kandidat) return `🌏 Kandidat Gaia · hari ${K.hari}/${K.hari_syarat}${K.bbm_ok ? '' : ' · ⛽ BBM belum'}`;
+  return `Terkunci · ${(K.gc_ok ? 1 : 0) + (K.emas >= K.emas_total ? 1 : 0) + (K.bbm_ok ? 1 : 0)}/3 syarat kandidat`;
 }
 function judulLuas() {
   const L = listrikKaw();
@@ -1776,7 +1779,7 @@ function panduKios(id) {
   const s = state || {};
   if (id === 'daur') return s.kompos_g >= 1000 || s.pelet_g >= 850 || s.pot_g >= 850;
   if (id === 'pengepul') return s.kertas_g >= 1000 || s.logam_kaca_g >= 1000;
-  if (id === 'transformasi') return s.residu_g >= 3000;
+  if (id === 'transformasi') return s.residu_g >= 3000 || (s.bbm_ml || 0) >= 1000;
   if (id === 'tani') return Object.values(s.panen_map || {}).some(v => v > 0);
   return false;
 }
@@ -1811,7 +1814,8 @@ function sheetKios(id, s, closeBtn) {
   if (id === 'peneliti') { window.TN_KIOS = null; return null; }
   if (id === 'transformasi') {   // Evaluasi setelah deploy 4 #8
     const K = meta.kreasi || {}, nmB = { plastik_g: '♻️ Plastik', residu_g: '⚫ Residu', logam_kaca_g: '🔩 Logam & kaca', kertas_g: '📄 Kertas' };
-    return `<div class="sh-head">${back}<h3>${k.judul}</h3>${closeBtn}</div>${sapa}
+    return `<div class="sh-head">${back}<h3>${k.judul}</h3>${closeBtn}</div>${sapa}${kartuPirolisis(s)}
+      <h4 class="sh-sub">🪑 Kreasi dari sampah</h4>
       <p class="sh-note">💡 Bawa sampah yang sudah <b>terpilah</b>. Hasilnya disimpan di gudang, lalu bisa <b>dipasang di lahan</b> sebagai hiasan atau <b>dijual di lapak Alun-alun</b>. Residu yang diolah di sini tidak lagi berakhir di TPA.</p>
       <div class="grid">${Object.entries(K).map(([kunci, r]) => {
         const cukup = Object.entries(r.bahan).every(([kol, gr]) => (s[kol] || 0) >= gr), ok = cukup && s.koin >= r.jasa;
@@ -1831,6 +1835,88 @@ function sheetKios(id, s, closeBtn) {
   return window.TN_FF ? window.TN_FF.renderFFSheet('katalog', s, meta, closeBtn, back) : '';
 }
 
+// Menu → Panduan Gaia: the whole game in short chapters, from the first piece of litter to the God tier
+function panduanLengkap(s) {
+  const bab = (ik, judul, ringkas, isi, buka) => `<details class="card-box tut" ${buka ? 'open' : ''}><summary><b>${ik} ${judul}</b><small>${ringkas}</small></summary>${isi}</details>`;
+  const ol = (...x) => `<ol>${x.map(t => `<li>${t}</li>`).join('')}</ol>`, ul = (...x) => `<ul>${x.map(t => `<li>${t}</li>`).join('')}</ul>`;
+  const tierNow = s.tier || 'Awaken';
+  const TIER = [['Awaken', 'Terima panggilan Gaia dan selesaikan intro lahan.'], ['Seeker', 'Pungut 5 sampah, jual 1 hasil olahan, pulihkan 2 kg.'],
+    ['Sorter', 'Pilah 10 kg sampah campur (min. 3 jenis) dan Cek Catatan Gudang 1×.'], ['Recycler', 'Pulihkan 25 kg, coba 2 cara olah, dan panen pertama.'],
+    ['Guardian', 'Pulihkan 50 kg, bersihkan sungai 5×, dan 3 hari kerja bersih.'], ['Ascendant', 'Pulihkan 100 kg, pakai 1 kWh listrik dari sampah, Cek Catatan Listrik.'],
+    ['Titan', 'Pulihkan 150 kg, 5 kWh listrik sampah, 7 hari bersih, dan B3 aman.'], ['Archon', 'Pulihkan 200 kg, 10 kWh listrik sampah, 10 hari bersih, Cek Catatan Gudang.'],
+    ['God', 'Penuhi semua syarat Archon sekaligus, jaga <b>karma ≤ 25%</b>, B3 aman, dan sudah Cek Catatan Gudang &amp; Listrik.']];
+  return `<p class="sh-note">Ringkasan seluruh permainan dari langkah pertama sampai tingkat <b>God</b>. Ketuk judul untuk membuka. Tingkatmu sekarang: <b>${esc(tierNow)}</b>.</p>
+    <div class="menu-row"><button type="button" class="act hint" id="pdUlang"><b>▶ Ulangi tur langkah pertama</b><small>Gaia menunjuk langsung di layar</small></button></div>
+    ${bab('🌱', '1. Langkah pertama', 'Pungut → pilah → olah → jual', ol(
+      '<b>Pungut</b> sampah di lahan, tepi jalan, dan sungai dengan mengetuknya.',
+      '<b>Pilah</b> kantong sampah campur di <b>Pabrik → ♻️ Pilah Bahan</b> menjadi organik, plastik, kertas, logam/kaca, residu, dan B3.',
+      '<b>Olah</b>: organik → kompos, plastik → pelet atau pot. Kertas dan logam/kaca bisa langsung dijual.',
+      '<b>Jual</b> di <b>Pasar Kota</b>. Gudang punya batas, jadi rajin olah dan jual supaya tidak penuh.'), true)}
+    ${bab('💰', '2. Mencari Gaia Coin (GC)', 'Angkut, jual, dan kreasi', ul(
+      '<b>Angkut</b>: kirim gerobak ke permukiman, pasar, atau sungai. Kamu dibayar jasa angkut dan membawa pulang bahan baru.',
+      '<b>Pasar Kota</b>: jual kompos, pelet, pot, kertas, logam/kaca, sayur, dan BBM plastik.',
+      '<b>Kreasi</b> di kios Kang Ujang (kursi, paving, batako) bisa dipasang di lahan atau dijual di lapak Alun-alun.',
+      'Saldo juga dipakai untuk membeli alat, petak kebun, dan perluasan gudang.'))}
+    ${bab('🏪', '3. Kios di Pasar Kota', 'Siapa menjual dan membeli apa', ul(
+      '🥫 <b>Pak Darto (Pengepul)</b>: membeli kertas dan logam/kaca terpilah.',
+      '♻️ <b>Mbak Sari (Daur Ulang)</b>: membeli kompos, pelet plastik, dan pot.',
+      '🌱 <b>Bu Tini (Tani &amp; Benih)</b>: menjual benih dan membeli hasil kebun (ada kuota harian).',
+      '🍚 <b>Bu Ijah (Warung Sehat)</b>: makanan untuk memulihkan <b>vitalitas</b>.',
+      '🔧 <b>Mas Joko (Bengkel Alat)</b>: beli atau sewa alat pengolahan (lihat bab 4).',
+      '🪑 <b>Kang Ujang (Transformasi)</b>: kreasi dari sampah dan <b>plastik jadi BBM</b> (pirolisis).',
+      '☀️ <b>Bu Ratna (Toko Energi)</b>: panel surya, angin, mikrohidro, baterai, biogas, dan WTE.',
+      '🎓 <b>Prof. Hadi (Pojok Peneliti)</b>: perpustakaan lengkap. Semua bahan (dengan harga bank sampah, pengepul, dan bandar), semua mesin termasuk yang hanya referensi, benih, dan makanan bisa dipelajari dan dicari di sini.'))}
+    ${bab('🔧', '4. Beli atau sewa alat (Mas Joko &amp; Bu Ratna)', 'Mana yang lebih untung?', ul(
+      '<b>🛒 Beli</b>: bayar harga penuh sekali. Alat langsung tampil di lahan dan <b>bekerja selama terpasang</b>, untuk selamanya. Bisa diseret, disimpan, atau dijual bekas lewat <b>Lahan &amp; Alat</b> (kembali ±57% dari harga beli).',
+      '<b>⏱️ Sewa 24 jam</b>: bayar <b>4% dari harga</b> (minimal 15.000 GC). Efek alat langsung aktif selama 24 jam nyata tanpa perlu tempat di lahan, lalu berakhir otomatis.',
+      '<b>Kapan sewa?</b> Untuk mencoba alat mahal, mengejar target sebentar, atau saat lahan penuh. <b>Kapan beli?</b> Kalau alat itu akan dipakai lebih dari ±25 hari, karena 25 kali sewa sudah sama dengan harga beli.',
+      'Alat yang sama bisa dipakai lebih dari satu; efeknya bertambah (misalnya rak gudang menambah kapasitas).'))}
+    ${bab('🥬', '5. Kebun, makan, dan vitalitas', 'Tenaga untuk bekerja', ul(
+      'Tanam benih di <b>Kebun</b>, beri kompos supaya subur, lalu panen saat matang. Tambah petak lewat <b>Lahan &amp; Alat</b>.',
+      'Pot daur ulang buatanmu bisa dipasang di lahan untuk menanam skala mikro.',
+      'Setiap kerja memakai <b>vitalitas</b>. Pulihkan dengan makan di Warung Sehat atau memakan hasil panen sendiri.'))}
+    ${bab('⚡', '6. Energi dari sampah', 'Biogas, genset, dan catatan listrik', ol(
+      'Olah organik menjadi <b>biogas</b> di <b>Pusat Energi</b>.',
+      'Nyalakan <b>genset</b> untuk mengubah biogas menjadi listrik bagi alat-alatmu (dihitung sebagai kWh listrik dari sampah).',
+      'Tambah panel surya atau kincir angin dari Bu Ratna untuk energi terbarukan, dan baterai untuk menyimpannya.',
+      'Tekan <b>Cek Catatan Listrik</b> di Pusat Energi dan <b>Cek Catatan Gudang</b> di Menu → Gudang &amp; Catatan. Keduanya syarat naik tingkat.'))}
+    ${bab('☯️', '7. Karma Bumi dan B3', 'Jaga Bumi tetap sehat', ul(
+      '<b>Karma</b> naik bila sampah dibiarkan menumpuk, mesin berpolusi bekerja, atau B3 tidak diurus. Turunkan dengan memungut, memilah, dan mengolah. Karma rendah membuat harga jual lebih baik.',
+      '<b>B3</b> (baterai, lampu, obat, dan sejenisnya) jangan diolah sendiri. Simpan terpisah; begitu terkumpul 5 kg, tekan <b>☣️ Panggil Petugas</b> di Pabrik. "B3 aman" berarti tidak ada B3 ≥ 5 kg yang belum dijemput.',
+      '<b>Hari kerja bersih</b> dihitung dari hari yang ada pengolahan nyata. Bermain sebentar tiap hari lebih baik daripada lama sekali-sekali.'))}
+    ${bab('🎖️', '8. Misi dan lencana', 'Hadiah GC di sepanjang jalan', ul(
+      'Buka <b>Menu → Misi &amp; Tier</b>: 9 tingkat dan 10 misi pilihan. Hadiahnya diklaim otomatis.',
+      '8 <b>lencana</b> masing-masing punya 4 tingkat: Perunggu → Perak → Emas → Platina. Lihat <b>Menu → Pencapaian</b>.'))}
+    ${bab('🏅', '9. Naik tingkat sampai God', 'Awaken → … → God', `<ol>${TIER.map(([n, t]) => `<li><b>${n}${n === tierNow ? ' ← kamu di sini' : ''}</b>: ${t}</li>`).join('')}</ol><p class="sh-note">Setiap tingkat memberi hadiah GC. Lihat progres rinci di Menu → Misi &amp; Tier.</p>`)}
+    ${bab('🌳', '10. Alun-alun bersama', 'Bertemu dan berdagang dengan pemain lain', ul(
+      'Buka lapak, pajang hasil olahan, panen, atau kreasi dengan harga pilihanmu. Barang dititipkan di lapak sampai laku atau ditarik.',
+      'Kunjungi lapak pemain lain untuk membeli. Satu ruang berisi maksimal 50 pemain.'))}
+    ${bab('🏭', '11. Setelah God: Kawasan Pabrik', 'Dipilih Gaia untuk membangun WTE', ol(
+      '<b>Jadi kandidat Gaia</b>: saldo menyentuh 10 juta GC, semua lencana minimal Emas, dan 100 kg plastik diolah menjadi BBM di kios Kang Ujang.',
+      '<b>Masa pengamatan</b>: 30 hari bermain dengan karma di bawah 20% dan lahan lama tetap beroperasi.',
+      'Terpilih: bangun pabrik dan pembangkit WTE, terima truk sampah warga setiap pagi, dan alirkan listrik ke 11 rumah.'))}`;
+}
+// Plastic to vehicle fuel (pyrolysis) at Kang Ujang's kiosk; the plastic processed is also one of Gaia's estate requirements
+function kartuPirolisis(s) {
+  const P = meta.pirolisis || { batch_plastik_g: 5000, hasil_ml: 3500, arang_g: 500, jasa: 7000, maks_batch: 10 };
+  const hp = (meta.harga_produk || {}).bbm || {}, K = syaratKaw(), liter = (s.bbm_ml || 0) / 1000;
+  const bisa = Math.min(P.maks_batch, Math.floor((s.plastik_g || 0) / P.batch_plastik_g), Math.floor((s.koin || 0) / P.jasa));
+  const kg = n => Number(n / 1000).toLocaleString('id-ID', { maximumFractionDigits: 1 });
+  const total = K.bbm_g || 0, syarat = K.bbm_syarat || 100000, pct = Math.min(100, Math.round(100 * total / syarat));
+  return `<h4 class="sh-sub">⛽ Plastik jadi BBM (pirolisis)</h4>
+    <div class="card-box"><b>🔥 Reaktor pirolisis mini Kang Ujang</b>
+      <small>Plastik dipanaskan sampai ±400–450 °C <b>tanpa oksigen</b>, jadi tidak terbakar. Rantai polimernya terurai menjadi uap, lalu uap itu didinginkan di kondensor menjadi minyak mirip solar/minyak tanah. Gas yang tidak mengembun dibakar lagi untuk memanaskan reaktor.</small>
+      <small>✅ Cocok: kantong kresek, gelas dan tutup botol (PE, PP, PS). ⛔ Jangan: <b>PVC</b> (melepas gas klorin beracun) dan <b>PET</b> botol bening (lebih baik didaur ulang).</small>
+      <small>📊 ${kg(P.batch_plastik_g)} kg plastik → ±${kg(P.hasil_ml)} L BBM + ${fmtKg(P.arang_g)} arang (masuk residu). Ingat urutannya: <b>kurangi → pakai ulang → daur ulang → baru jadikan energi</b>. BBM ini tetap menghasilkan emisi saat dibakar, jadi pakai untuk plastik yang sulit didaur ulang.</small>
+      <small>Jasa reaktor ${P.jasa.toLocaleString('id-ID')} GC per ${kg(P.batch_plastik_g)} kg · plastik di gudang ${fmtKg(s.plastik_g || 0)}</small>
+      <div class="menu-row">
+        <button class="act ${bisa ? 'hint' : ''}" data-a="pirolisis" data-batch="1" ${bisa ? '' : 'disabled'}><b>⛽ Suling ${kg(P.batch_plastik_g)} kg</b><small>${bisa ? `-${P.jasa.toLocaleString('id-ID')} GC` : (s.plastik_g || 0) < P.batch_plastik_g ? 'Plastik belum cukup' : 'Saldo kurang'}</small></button>
+        ${bisa > 1 ? `<button class="act" data-a="pirolisis" data-batch="${bisa}"><b>⛽ Suling ${bisa}×</b><small>${kg(bisa * P.batch_plastik_g)} kg · -${(bisa * P.jasa).toLocaleString('id-ID')} GC</small></button>` : ''}
+        <button class="act ${liter >= 1 ? 'hint' : ''}" data-a="jual_bbm" ${liter >= 1 ? '' : 'disabled'}><b>💰 Jual 1 L BBM</b><small>+${(hp.gc || 9000).toLocaleString('id-ID')} GC · stok ${liter.toLocaleString('id-ID', { maximumFractionDigits: 1 })} L</small></button>
+      </div>
+      ${K.buka ? '' : `<small>🌏 Syarat Gaia: ${kg(total)}/${kg(syarat)} kg plastik diolah menjadi BBM ${total >= syarat ? '✅' : `(${pct}%)`}</small>`}
+    </div>`;
+}
 // Evaluasi setelah deploy 4 #8/#9: products and recycled pots can be placed on the yard
 function sheetBendaGudang(s) {
   const K = meta.kreasi || {}, ada = Object.entries(s.kreasi || {}).filter(([k, n]) => n > 0 && K[k]);
@@ -2189,6 +2275,7 @@ function renderSheet() {
       ['pot', '🪴 Pot Daur Ulang (850 g)', (hp.pot || {}).gc || 14000, fmtKg(s.pot_g), s.pot_g >= 850],
       ['kertas', '📄 Kertas Terpilah (1 kg)', (hp.kertas || {}).gc || 2400, fmtKg(s.kertas_g), s.kertas_g >= 1000],
       ['logam', '🔩 Logam/Kaca (1 kg)', (hp.logam || {}).gc || 6500, fmtKg(s.logam_kaca_g), s.logam_kaca_g >= 1000],
+      ['bbm', '⛽ BBM Plastik (1 L)', (hp.bbm || {}).gc || 9000, ((s.bbm_ml || 0) / 1000).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' L', (s.bbm_ml || 0) >= 1000],
     ];
     const cropsHave = Object.entries(s.panen_map || {}).filter(([, g]) => g > 0);
     body = `<div class="sh-head"><h3>🏪 Pasar Kota</h3>${closeBtn}</div>
@@ -2216,7 +2303,7 @@ function renderSheet() {
         ['gudang', '📦', 'Gudang', `${fmtKg(meta.gudang_terpakai_g)} / ${fmtKg(meta.gudang_kap_g)} terisi`, '#946f3b'],
       ]],
       ['📚 Belajar & Cerita', [
-        ['panduan', '🧭', 'Panduan Gaia', 'Ulangi tur langkah pertama bersama Gaia', '#c08a2e'],
+        ['panduan', '🧭', 'Panduan Gaia', 'Petunjuk lengkap dari awal sampai God', '#c08a2e'],
         ['cara', '❓', 'Cara Bermain', 'Langkah dasar: pungut → pilah → olah → jual', '#5aa04a'],
         ['knowledge', '🎓', 'Pusat Pengetahuan', 'Tutorial olah sampah & kamus singkatan', '#4f8fc0'],
         ['karma', '☯️', 'Karma Bumi', `Karma ${s.karma}% · apa itu & cara menurunkannya`, '#7a8f4f'],
@@ -2282,7 +2369,7 @@ function renderSheet() {
       <div class="menu-row"><button type="button" data-open="luasKios">🏪 Buka Kios (jual &amp; beli)</button></div>`;
   } else if (sheetMode === 'luasKios') {
     const pintu = [['bengkel', '🔧', 'Beli alat daur ulang', 'Komposter, meja pilah, rak, pencacah'], ['energi', '☀️', 'Beli alat energi', 'Panel surya, baterai, biogas'], ['tani', '🌱', 'Benih & jual sayur', 'Beli benih, jual hasil panen'],
-      ['daur', '♻️', 'Jual hasil olahan', 'Kompos, pelet plastik, pot'], ['pengepul', '🥫', 'Jual sampah terpilah', 'Kertas, logam & kaca'], ['transformasi', '🪑', 'Kreasi dari sampah', 'Kursi, meja ban, paving, batako'], ['warung', '🍚', 'Warung Sehat', 'Makan untuk memulihkan tenaga']];
+      ['daur', '♻️', 'Jual hasil olahan', 'Kompos, pelet plastik, pot'], ['pengepul', '🥫', 'Jual sampah terpilah', 'Kertas, logam & kaca'], ['transformasi', '🪑', 'Kreasi dari sampah', 'Kursi, paving, batako, BBM plastik'], ['warung', '🍚', 'Warung Sehat', 'Makan untuk memulihkan tenaga']];
     body = `<div class="sh-head"><h3>🏪 Kios Kawasan</h3>${closeBtn}</div>
       <div class="kios-sapa"><span style="font-size:52px;line-height:72px">🧑‍🌾</span><div><b>Pak Bayu · Pengelola Kawasan</b><p>“Mau membangun pabrikmu? Dari sini kamu bisa belanja alat dan menjual hasil kerjamu, tanpa perlu ke kota.”</p></div></div>
       <div class="grid">${pintu.map(([id, ik, j, d]) => `<button class="act" data-open="kios:${id}"><b>${ik} ${j}</b><small>${d}</small></button>`).join('')}</div>
@@ -2297,6 +2384,7 @@ function renderSheet() {
       <div class="grid">
         ${kotak(K.gc_ok, `Saldo menyentuh ${id(K.gc_syarat)} GC`, K.gc_ok ? 'Sudah pernah tercapai.' : `Saldo kini ${id(K.gc)} GC · kurang ${id(Math.max(0, K.gc_syarat - K.gc))} GC`)}
         ${kotak(emasOk, 'Semua lencana minimal Emas', `${K.emas}/${K.emas_total} lencana sudah Emas atau lebih. Lihat Menu → Pencapaian.`)}
+        ${kotak(K.bbm_ok, `Olah ${id((K.bbm_syarat || 100000) / 1000)} kg plastik menjadi BBM`, `${id(Math.floor((K.bbm_g || 0) / 1000))} kg sudah disuling. Pirolisis di kios ⛽ Kang Ujang, Pasar Kota.`)}
       </div>
       <h4 class="sh-sub">2️⃣ Masa pengamatan Gaia</h4>
       <div class="card-box ${K.kandidat ? 'ok' : ''}"><b>${K.kandidat ? '🌏' : '⬜'} ${K.hari}/${K.hari_syarat} hari bermain</b><small>${K.kandidat ? 'Hitungan berjalan: setiap hari game kamu bermain dengan syarat terjaga, bertambah 1.' : 'Dimulai setelah kamu menjadi kandidat.'} Hitungan kembali ke 0 bila karma mencapai ${K.karma_maks}% atau lahan lama ditinggalkan.</small></div>
@@ -2350,6 +2438,8 @@ function renderSheet() {
           ${meta.harga_gudang ? `<button class="act" data-a="tambah_gudang">Perluas Gudang<small>${meta.harga_gudang.toLocaleString('id-ID')} GC</small></button>` : '<small>✓ Gudang maksimal</small>'}</div>
         ${owned.map(m => kartuAlat(m, false)).join('')}
       </div>`;
+  } else if (sheetMode === 'panduan') {
+    body = `<div class="sh-head">${back}<h3>🧭 Panduan Gaia</h3>${closeBtn}</div>${panduanLengkap(s)}`;
   } else if (sheetMode === 'cara') {
     body = `<div class="sh-head">${back}<h3>❓ Cara Bermain</h3>${closeBtn}</div>${howtoHtml()}`;
   } else if (sheetMode === 'neraca') {
@@ -2421,7 +2511,7 @@ function infoHud(k, s, closeBtn) {
       tips(['🧤 Pungut sampah: +3', '🌊 Ambil sampah sungai: +5', '⚠️ Bersihkan insiden jalan: +15', '🌿 Olah kompos: +40 · ♻️ Olah plastik: +60 (dikali vitalitas)']),
       [['leaderboard', '🏆 Peringkat'], ['pabrik', '🏭 Pabrik']]],
     gudang: ['📦 Gudang', 'Semua bahan yang kamu pungut, pilah, olah, dan panen disimpan di gudang. Bila penuh, kamu tidak bisa memungut atau menerima kargo.',
-      baris([['Terisi', `${fmtKg(meta.gudang_terpakai_g)} / ${fmtKg(meta.gudang_kap_g)}`], ['Ruang bebas', fmtKg(meta.gudang_bebas_g)], ['Campuran belum dipilah', fmtKg(s.campuran_g)], ['Produk siap jual', `Kompos ${fmtKg(s.kompos_g)} · Pelet ${fmtKg(s.pelet_g)} · Pot ${fmtKg(s.pot_g)}`]]) +
+      baris([['Terisi', `${fmtKg(meta.gudang_terpakai_g)} / ${fmtKg(meta.gudang_kap_g)}`], ['Ruang bebas', fmtKg(meta.gudang_bebas_g)], ['Campuran belum dipilah', fmtKg(s.campuran_g)], ['Produk siap jual', `Kompos ${fmtKg(s.kompos_g)} · Pelet ${fmtKg(s.pelet_g)} · Pot ${fmtKg(s.pot_g)} · BBM ${((s.bbm_ml || 0) / 1000).toLocaleString('id-ID', { maximumFractionDigits: 1 })} L`]]) +
       tips(['♻️ Pilah & olah bahan di Pabrik agar lebih ringkas dan bernilai', '🏪 Jual produk di Pasar untuk mengosongkan gudang', '🏗️ Perluas gudang di Menu → Lahan & Mesin']),
       [['neraca', '📒 Catatan Gudang'], ['lahan', '🏗️ Perluas Gudang']]],
     waktu: ['🕒 Waktu', 'Pagi, siang, sore, dan malam silih berganti di lahanmu. Matahari terbit pukul 06.00 dan terbenam pukul 18.00.',
@@ -2535,9 +2625,10 @@ function renderUI() {
 document.addEventListener('click', e => {
   const btn = e.target.closest('button');
   if (!btn) return;
+  if (btn.id === 'pdUlang') { sheetMode = null; renderUI(); mulaiPandu(); return; }
   if (btn.dataset.tab || btn.dataset.open) {
     const t = btn.dataset.tab || btn.dataset.open;
-    if (t === 'panduan') { mulaiPandu(); return; }
+    if (t === 'panduan') { sheetMode = 'panduan'; renderUI(); return; }
     if (t === 'perluasan') { if (scene !== 'perluasan') masukPerluasan(); return; }
     if (t === 'alun') { if (scene !== 'alun') masukAlun(); else if (btn.dataset.tab) { keluarAlun(); sheetMode = null; renderUI(); } return; }
     if (t === 'pasar' && !btn.dataset.daftar) { if (scene === 'alun') keluarAlun(); else if (scene === 'perluasan') keluarPerluasan(); if (scene === 'pasar' && btn.dataset.tab) { keluarPasar(); sheetMode = null; renderUI(); } else masukPasar(); return; }
@@ -2639,6 +2730,7 @@ function kirimDariTombol(btn) {   // builds the /aksi payload from the button's 
     if (btn.dataset.lambang) p.lambang = btn.dataset.lambang;
     if (btn.dataset.jenis) p.jenis = btn.dataset.jenis;
     if (btn.dataset.zona) p.zona = btn.dataset.zona;
+    if (btn.dataset.batch) p.batch = Number(btn.dataset.batch);
     const rect = rectLokal(btn.getBoundingClientRect());
     btn.classList.add('btn-proses');
     send(p).then(h => { btn.classList.remove('btn-proses'); if (h) umpanTombol(rect, h.ok, p.aksi); });
@@ -2650,7 +2742,7 @@ function teksUmpan(a) {
   if (/panen/.test(a)) return '🌾 Dipanen!';
   if (/^tanam/.test(a)) return '🌱 Ditanam!';
   if (/^(makan|konsumsi)/.test(a)) return '😋 Nyam!';
-  if (/^(olah|kompos|pilah|buat|masak|cacah)/.test(a)) return '⚙️ Diproses!';
+  if (/^(olah|kompos|pilah|buat|masak|cacah|pirolisis)/.test(a)) return '⚙️ Diproses!';
   if (/^(pasang|pindah)/.test(a)) return '📍 Dipasang!';
   if (/^(simpan|lepas)/.test(a)) return '📦 Disimpan!';
   if (/^klaim/.test(a)) return '🎁 Diklaim!';

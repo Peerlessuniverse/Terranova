@@ -54,7 +54,7 @@
     }
   ],
   "vars": {
-    "TN_DAFTAR_LIMIT": "10",
+    "TN_DAFTAR_LIMIT": "150",
     "TN_FEEDBACK_LIMIT": "10",
     "TN_ADMIN_USERS": "moh.tetuko,Dewa_Penguji"
   }

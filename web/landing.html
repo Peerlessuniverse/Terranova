@@ -382,7 +382,7 @@ footer p{margin:4px 0}
     </div>
     <h3 class="kw-sub">Cara membuka Kawasan Pabrik</h3>
     <div class="steps">
-      <div class="step"><span>1</span><b>Jadi kandidat Gaia</b><p>Kumpulkan hingga saldomu menyentuh 10 juta Gaia Coin dan naikkan semua lencana minimal ke tingkat Emas.</p></div>
+      <div class="step"><span>1</span><b>Jadi kandidat Gaia</b><p>Kumpulkan hingga saldomu menyentuh 10 juta Gaia Coin dan naikkan semua lencana minimal ke tingkat Emas, lalu olah 100 kg plastik menjadi BBM lewat pirolisis di kios Kang Ujang.</p></div>
       <div class="step"><span>2</span><b>Masa pengamatan</b><p>Selama 30 hari bermain, jaga karma di bawah 20% dan tetap rawat lahan lamamu. Lengah sekali, hitungan mulai lagi.</p></div>
       <div class="step istimewa"><span>3</span><b>✨ Terpilih oleh Gaia</b><p>Kawasan Pabrik terbuka untukmu selamanya. Saatnya membangun WTE dan menerangi kota.</p></div>
     </div>
@@ -628,7 +628,9 @@ $('setupGo').onclick = () => {   // the click starts the film, so the browser le
 };
 
 async function postJSON(url, body) {
-  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(body) });
+  let res;
+  try { res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(body) }); }
+  catch { return { ok: false, data: { pesan: 'Koneksi terputus. Periksa internetmu lalu coba lagi.' } }; }   // never leave the button disabled
   let data = {};
   try { data = await res.json(); } catch {}
   return { ok: res.ok, data };
@@ -748,7 +750,7 @@ const navLinks = [...document.querySelectorAll('.links a')];
 const io = new IntersectionObserver(es => es.forEach(en => {
   if (en.isIntersecting) navLinks.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + en.target.id));
 }), { rootMargin: '-45% 0px -50% 0px' });
-['beranda', 'permainan', 'cara-bermain', 'faq', 'istilah'].forEach(id => io.observe($(id)));
+['beranda', 'permainan', 'kawasan', 'cara-bermain', 'faq', 'istilah'].forEach(id => $(id) && io.observe($(id)));
 </script>
 <script>
 // Mitra Hijau wall: active sponsor slots (hidden when there are none)
