@@ -11,7 +11,7 @@
 ## ✨ Fitur utama
 
 - **Siklus nyata pengelolaan sampah:** pungut → pilah 6 fraksi (organik, plastik, kertas, logam/kaca, residu, B3) → olah → jual, dengan neraca massa yang tercatat.
-- **Pasar Kota** dengan 8 NPC: pengepul, daur ulang, tani & benih, warung, bengkel alat (beli/sewa), transformasi sampah (kreasi & pirolisis plastik → BBM), toko energi, dan pojok peneliti.
+- **Pasar Kota** dengan 9 NPC: pengepul, daur ulang, tani & benih, warung, bengkel alat (beli/sewa), transformasi sampah (kreasi & pirolisis plastik → BBM), toko sirkular (membeli kembali BBM dan produk kreasi), toko energi, dan pojok peneliti.
 - **Energi dari sampah:** biogas, genset, surya, angin, mikrohidro, baterai, dan WTE.
 - **Karma Bumi**, 9 tingkat dari *Awaken* sampai *God*, 8 lencana bertingkat, misi, dan papan peringkat.
 - **Alun-alun bersama:** bertemu dan berdagang dengan pemain lain secara langsung (ruang 50 pemain).

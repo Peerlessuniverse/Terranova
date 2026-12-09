@@ -1077,11 +1077,14 @@ const KIOS = [
     salam: 'Komposter, meja pilah, rak, pencacah... alat kerjamu ada di sini.', kind: 'machine', cat: 'pengumpulan|organik|plastik|kertas|logam|tekstil|jelantah|energi dan pengendalian' },
   { id: 'transformasi', ik: '🪑', nama: 'Kang Ujang', peran: 'Transformasi Sampah', judul: '🪑 Transformasi Sampah', x: 668, y: 262, spr: 'player_5', alt: 'npc_5', tagDx: -70, emo: '🧑‍🔧',
     orang: { avatar: { baju: 'coklat', kaos: 'kuning', sepatu: 'hitam', rambut: 'hitam', kulit: 'sawo_matang' }, gender: 'pria' }, kanopi: ['#c23b32', '#2f6fc0'], barang: ['🪑', '⛽', '🧱'],
-    salam: 'Sampah terpilahmu bisa jadi kursi, meja ban bekas, paving, batako, sampai BBM dari plastik!' },
+    salam: 'Sampah terpilahmu bisa jadi kursi, meja ban bekas, paving, batako, sampai BBM dari plastik! Hasilnya jual ke Teh Nining di sebelah Prof. Hadi.' },
   { id: 'energi', ik: '☀️', nama: 'Bu Ratna', peran: 'Toko Energi', judul: '☀️ Toko Energi Terbarukan', x: 540, y: 705, spr: 'pedagang2_2', alt: 'npc_4', kanopi: ['#e07b1f', '#fde7c8'], barang: ['☀️', '🔋', '💡'],
     salam: 'Panel surya, mikrohidro, baterai, dan biogas untuk lahanmu.', kind: 'machine', cat: 'surya|angin|hidro|penyimpanan dan distribusi|waste-to-energy|panas dan riset|rumah tangga' },
   { id: 'peneliti', ik: '🎓', nama: 'Prof. Hadi', peran: 'Pojok Peneliti', judul: '🎓 Pojok Peneliti', x: 1190, y: 752, spr: 'pedagang_7', alt: 'npc_1', kanopi: ['#7d4cc0', '#ece0fb'], barang: ['📚', '🔬', '📜'],
     salam: 'Semua bahan dan mesin, termasuk yang masih terkunci, bisa kamu pelajari di sini.' },
+  { id: 'sirkular', ik: '🔁', nama: 'Teh Nining', peran: 'Toko Sirkular', judul: '🔁 Toko Sirkular: Beli Kembali Produk Daur Ulang', x: 1405, y: 662, spr: 'playerf_4', alt: 'npc_6', emo: '👩',
+    orang: { avatar: { baju: 'toska', kaos: 'putih', sepatu: 'coklat', rambut: 'hitam', kulit: 'kuning_langsat', celana: 'navy' }, gender: 'wanita' }, kanopi: ['#1f9e95', '#e2f5f2'], barang: ['⛽', '🪑', '🧱'],
+    salam: 'Produk dari sampah buatan Kang Ujang saya beli lagi, lalu saya jual ke warga. Sampah jadi barang, barang dipakai lagi!' },
 ];
 function masukPasar() {
   if (scene === 'perluasan') keluarPerluasan();
@@ -1091,7 +1094,7 @@ function masukPasar() {
   Object.assign(pav, { x: 820, y: 880, path: [[820, 640]], onArrive: null });
   pcamX = 820; pcamY = 560;
   document.body.classList.add('di-pasar');
-  el('status').textContent = VPW() < 760 ? '🏪 Pasar Kota: geser layar untuk melihat 7 kios, lalu ketuk kios.' : '🏪 Selamat datang di Pasar Kota. Ketuk kios untuk berbelanja atau menjual hasilmu.';
+  el('status').textContent = VPW() < 760 ? '🏪 Pasar Kota: geser layar untuk melihat 9 kios, lalu ketuk kios.' : '🏪 Selamat datang di Pasar Kota. Ketuk kios untuk berbelanja atau menjual hasilmu.';
   renderUI();
 }
 function keluarPasar() {
@@ -1789,7 +1792,8 @@ function panduKios(id) {
   const s = state || {};
   if (id === 'daur') return s.kompos_g >= 1000 || s.pelet_g >= 850 || s.pot_g >= 850;
   if (id === 'pengepul') return s.kertas_g >= 1000 || s.logam_kaca_g >= 1000;
-  if (id === 'transformasi') return s.residu_g >= 3000 || (s.bbm_ml || 0) >= 1000;
+  if (id === 'transformasi') return s.residu_g >= 3000 || s.plastik_g >= 5000;
+  if (id === 'sirkular') return (s.bbm_ml || 0) >= 1000 || Object.values(s.kreasi || {}).some(n => n > 0);
   if (id === 'tani') return Object.values(s.panen_map || {}).some(v => v > 0);
   return false;
 }
@@ -1822,11 +1826,27 @@ function sheetKios(id, s, closeBtn) {
     <p class="sh-note">💡 Olah organik dan plastik di Pabrik, lalu jual produknya di sini.</p>
     ${jual([['kompos', '🌿 Kompos (1 kg)', (hp.kompos || {}).gc || 3500, fmtKg(s.kompos_g), s.kompos_g >= 1000], ['pelet', '🧴 Pelet Plastik (850 g)', (hp.pelet || {}).gc || 9500, fmtKg(s.pelet_g), s.pelet_g >= 850], ['pot', '🪴 Pot Daur Ulang (850 g)', (hp.pot || {}).gc || 14000, fmtKg(s.pot_g), s.pot_g >= 850]])}`;
   if (id === 'peneliti') { window.TN_KIOS = null; return null; }
+  if (id === 'sirkular') {   // 9 Dec 2026: buys back Kang Ujang's products (BBM and kreasi), showing the loop closing
+    const K = meta.kreasi || {}, hk = meta.harga_kreasi || {}, hb = hp.bbm || {}, liter = (s.bbm_ml || 0) / 1000;
+    const kartu = Object.entries(K).map(([kunci, r]) => {
+      const n = (s.kreasi || {})[kunci] || 0, h = hk[kunci] || r.ref;
+      return `<div class="card-box"><b>${r.ik} ${esc(r.nama)}</b><small>Di gudang: <b>${n} buah</b> · dibeli ${h.toLocaleString('id-ID')} GC per buah</small>
+        <button class="act ${n ? 'hint' : ''}" data-a="jual_kreasi" data-jenis="${kunci}" ${n ? '' : 'disabled'}><b>💰 Jual 1 buah</b><small>${n ? `+${h.toLocaleString('id-ID')} GC` : 'Buat dulu di kios Kang Ujang'}</small></button></div>`;
+    }).join('');
+    return `<div class="sh-head">${back}<h3>${k.judul}</h3>${closeBtn}</div>${sapa}
+      <p class="sh-note">🔁 <b>Ekonomi sirkular</b>: sampah terpilah → diubah Kang Ujang jadi produk → dibeli Teh Nining → dipakai warga lagi. Barang tetap berguna lebih lama dan sampah tidak berakhir di TPA.</p>
+      <h4 class="sh-sub">⛽ BBM dari plastik</h4>
+      ${jual([['bbm', '⛽ BBM Plastik (1 L)', hb.gc || 9000, liter.toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' L', liter >= 1]])}
+      <p class="sh-note">BBM dijual ke bengkel dan nelayan sekitar sebagai bahan bakar mesin. Buat BBM di kios 🪑 Kang Ujang (pirolisis).</p>
+      <h4 class="sh-sub">🪑 Produk kreasi dari sampah</h4>
+      <p class="sh-note">Dibeli per buah dengan harga pasar. Barang yang terpasang di lahan simpan dulu ke gudang (ketuk barangnya di lahan).</p>
+      <div class="grid">${kartu}</div>`;
+  }
   if (id === 'transformasi') {   // Evaluasi setelah deploy 4 #8
     const K = meta.kreasi || {}, nmB = { plastik_g: '♻️ Plastik', residu_g: '⚫ Residu', logam_kaca_g: '🔩 Logam & kaca', kertas_g: '📄 Kertas' };
     return `<div class="sh-head">${back}<h3>${k.judul}</h3>${closeBtn}</div>${sapa}${kartuPirolisis(s)}
       <h4 class="sh-sub">🪑 Kreasi dari sampah</h4>
-      <p class="sh-note">💡 Bawa sampah yang sudah <b>terpilah</b>. Hasilnya disimpan di gudang, lalu bisa <b>dipasang di lahan</b> sebagai hiasan atau <b>dijual di lapak Alun-alun</b>. Residu yang diolah di sini tidak lagi berakhir di TPA.</p>
+      <p class="sh-note">💡 Bawa sampah yang sudah <b>terpilah</b>. Hasilnya disimpan di gudang, lalu bisa <b>dipasang di lahan</b> sebagai hiasan, <b>dijual ke Teh Nining</b> (🔁 Toko Sirkular), atau <b>dijual di lapak Alun-alun</b>. Residu yang diolah di sini tidak lagi berakhir di TPA.</p>
       <div class="grid">${Object.entries(K).map(([kunci, r]) => {
         const cukup = Object.entries(r.bahan).every(([kol, gr]) => (s[kol] || 0) >= gr), ok = cukup && s.koin >= r.jasa;
         return `<div class="card-box"><b>${r.ik} ${esc(r.nama)}</b><small>${esc(r.info)}</small>
@@ -1874,6 +1894,7 @@ function panduanLengkap(s) {
       '🍚 <b>Bu Ijah (Warung Sehat)</b>: makanan untuk memulihkan <b>vitalitas</b>.',
       '🔧 <b>Mas Joko (Bengkel Alat)</b>: beli atau sewa alat pengolahan (lihat bab 4).',
       '🪑 <b>Kang Ujang (Transformasi)</b>: kreasi dari sampah dan <b>plastik jadi BBM</b> (pirolisis).',
+      '🔁 <b>Teh Nining (Toko Sirkular)</b>: membeli kembali BBM plastik dan produk kreasi buatan Kang Ujang. Inilah lingkaran ekonomi sirkular: sampah → produk → dipakai lagi.',
       '☀️ <b>Bu Ratna (Toko Energi)</b>: panel surya, angin, mikrohidro, baterai, biogas, dan WTE.',
       '🎓 <b>Prof. Hadi (Pojok Peneliti)</b>: perpustakaan lengkap. Semua bahan (dengan harga bank sampah, pengepul, dan bandar), semua mesin termasuk yang hanya referensi, benih, dan makanan bisa dipelajari dan dicari di sini.'))}
     ${bab('🔧', '4. Beli atau sewa alat (Mas Joko &amp; Bu Ratna)', 'Mana yang lebih untung?', ul(
@@ -1922,8 +1943,8 @@ function kartuPirolisis(s) {
       <div class="menu-row">
         <button class="act ${bisa ? 'hint' : ''}" data-a="pirolisis" data-batch="1" ${bisa ? '' : 'disabled'}><b>⛽ Suling ${kg(P.batch_plastik_g)} kg</b><small>${bisa ? `-${P.jasa.toLocaleString('id-ID')} GC` : (s.plastik_g || 0) < P.batch_plastik_g ? 'Plastik belum cukup' : 'Saldo kurang'}</small></button>
         ${bisa > 1 ? `<button class="act" data-a="pirolisis" data-batch="${bisa}"><b>⛽ Suling ${bisa}×</b><small>${kg(bisa * P.batch_plastik_g)} kg · -${(bisa * P.jasa).toLocaleString('id-ID')} GC</small></button>` : ''}
-        <button class="act ${liter >= 1 ? 'hint' : ''}" data-a="jual_bbm" ${liter >= 1 ? '' : 'disabled'}><b>💰 Jual 1 L BBM</b><small>+${(hp.gc || 9000).toLocaleString('id-ID')} GC · stok ${liter.toLocaleString('id-ID', { maximumFractionDigits: 1 })} L</small></button>
       </div>
+      <small>⛽ BBM di gudang: <b>${liter.toLocaleString('id-ID', { maximumFractionDigits: 1 })} L</b>. Jual ke <b>Teh Nining · 🔁 Toko Sirkular</b> (sebelah Prof. Hadi), ±${(hp.gc || 9000).toLocaleString('id-ID')} GC per liter.</small>
       ${K.buka ? '' : `<small>🌏 Syarat Gaia: ${kg(total)}/${kg(syarat)} kg plastik diolah menjadi BBM ${total >= syarat ? '✅' : `(${pct}%)`}</small>`}
     </div>`;
 }

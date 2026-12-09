@@ -736,6 +736,10 @@ function hargaKarma(s: GameState, gc: number): number {
   return Math.max(1, gc + Math.trunc((gc * tingkatKarma(s).harga_pct) / 100));
 }
 
+function hargaKreasi(s: GameState, k: string, cfg: RuntimeConfig): number {   // buy-back price at Teh Nining's shop
+  return hargaKarma(s, Math.round(KREASI[k].ref * cfg.price_multiplier));
+}
+
 function catatanKarma(s: GameState): string {
   const t = tingkatKarma(s);
   return t.harga_pct ? ` ${t.ik} Karma ${t.nama}: harga ${t.harga_pct > 0 ? '+' : ''}${t.harga_pct}%.` : '';
@@ -1507,7 +1511,7 @@ function aksiBenda(s: GameState, nama: string, payload: GameState, kini: number)
     ubahKarma(s, -KARMA_TURUN.olah);
     s.poin += Math.round((r.berat_g / 50) * vitalityMultiplier(s));
     recordCleanDay(s, kini);
-    return `${r.ik} ${r.nama} selesai dibuat dan disimpan di gudang (-${fmtId(r.jasa)} GC jasa). Pasang di lahan atau jual di Alun-alun.`;
+    return `${r.ik} ${r.nama} selesai dibuat dan disimpan di gudang (-${fmtId(r.jasa)} GC jasa). Pasang di lahan, jual ke Teh Nining (Toko Sirkular), atau jual di Alun-alun.`;
   }
 
   if (nama === 'pirolisis') {
@@ -2445,6 +2449,30 @@ export function aksi(s: GameState, payload: GameState, kini: number, cfg: Runtim
       s.pernah_jual = true;
       return 'Penjualan 1 ikat sayur berhasil (+1.200 GC).';
     }
+    // Teh Nining's circular shop buys back the products made at Kang Ujang's kiosk, one piece at a time, at the
+    // reference market price (karma and Mitra Hijau events apply as for other produce)
+    if (barang === 'kreasi') {
+      const k = String(payload.jenis ?? '');
+      const r = KREASI[k];
+      perlu(r !== undefined, 'Produk kreasi tidak dikenal.');
+      perlu((s.kreasi?.[k] ?? 0) > 0, `${r.nama} tidak ada di gudang. Barang yang terpasang di lahan simpan dulu ke gudang.`);
+      const harga = hargaKreasi(s, k, cfg);
+      const evPct = Math.trunc(cfg.event_bonus?.harga_jual ?? 0);
+      const eventGc = Math.floor((harga * evPct) / 100);
+      s.kreasi[k] -= 1;
+      s.terjual_g += r.berat_g;
+      s.koin += harga + eventGc;
+      s.wallet.earned_gc += harga;
+      s.wallet.operating_profit_gc += harga;
+      s.wallet.grant_gc += eventGc;
+      s.stat.koin_jual += harga + eventGc;
+      s.stat.lot_jual_sah += 1;
+      s.stat.kreasi_terjual = (s.stat.kreasi_terjual ?? 0) + 1;
+      catatJualProduksi(s);
+      s.pernah_jual = true;
+      updateWealthAndMilestones(s, kini);
+      return `${r.ik} ${r.nama} dibeli Teh Nining (+${fmtId(harga)} GC${eventGc ? ` + ${fmtId(eventGc)} GC bonus` : ''}). Barang dari sampah kembali dipakai warga: itulah ekonomi sirkular.${eventGc ? ` 🎉 Bonus event Mitra Hijau +${evPct}%.` : ''}${catatanKarma(s)}`;
+    }
     perlu(barang in HARGA_PRODUK_REALISTIS, 'Produk pasar tidak dikenal.');
     const [kunci, minG, hargaDasar] = HARGA_PRODUK_REALISTIS[barang];
     let harga = Math.round(hargaDasar * cfg.price_multiplier);
@@ -2684,6 +2712,7 @@ export function ringkasanEkstra(s: GameState, kini: number, cfg: RuntimeConfig =
     pot: { berat_g: POT_BERAT_G, r: POT_R, tumbuh: POT_TUMBUH, hasil: POT_HASIL },
     harga_gudang: s.gudang_upgrade < HARGA_GUDANG_REALISTIS.length ? HARGA_GUDANG_REALISTIS[s.gudang_upgrade] : null,
     harga_produk: hargaProd,
+    harga_kreasi: Object.fromEntries(Object.keys(KREASI).map(k => { const h = hargaKreasi(s, k, cfg); return [k, h + Math.floor((h * evPct) / 100)]; })),
     harga_panen: hargaPanen,
     info_mesin: infoMesinMilik(s),
     nama_item: namaItem(s),
