@@ -727,15 +727,16 @@ body.pandu-on #klaimToast{top:calc(var(--top) + 14px + var(--pdH,0px))}
 <section id="sheet" hidden aria-label="Panel aksi"></section>
 <!-- sponsored bonus event banner (Mitra Hijau) -->
 <div id="eventBar" hidden><button type="button" id="eventBuka" data-open="sponsor"><img id="eventLogo" alt=""><span id="eventTeks"></span></button><button type="button" id="eventTutup" aria-label="Sembunyikan">✕</button></div>
-<!-- phones: the player chooses upright or landscape (asked once, changeable with the ⛶ button); nothing is forced -->
+<!-- phones: the layout follows how the phone is held (auto); the ⛶ button opens this to lock upright or landscape -->
 <div id="putarBox" hidden role="dialog" aria-modal="true" aria-labelledby="putarJudul">
   <div class="putar-kartu">
-    <div class="putar-hp" id="putarIkon" aria-hidden="true"><span>🌍</span></div>
-    <h3 id="putarJudul">Mau main dengan tampilan apa?</h3>
-    <p id="putarTeks">Pilih yang paling nyaman untukmu. Bisa diganti kapan saja lewat tombol ⛶ di bar atas.</p>
-    <button type="button" class="act hint" id="putarKunci">↔️ Mendatar: lahan lebih luas</button>
-    <button type="button" id="putarTegak">↕️ Tegak: main satu tangan</button>
-    <small id="putarCatatan">Tampilan langsung menyesuaikan, walau kunci rotasi HP-mu aktif.</small>
+    <div class="putar-hp diam" id="putarIkon" aria-hidden="true"><span>🌍</span></div>
+    <h3 id="putarJudul">Tampilan layar</h3>
+    <p id="putarTeks">Biasanya tampilan otomatis mengikuti posisi HP-mu. Kunci tegak atau mendatar kalau rotasi HP-mu terkunci.</p>
+    <button type="button" class="act hint" id="putarAuto">🔄 Otomatis: ikuti posisi HP</button>
+    <button type="button" id="putarTegak">↕️ Selalu tegak</button>
+    <button type="button" id="putarKunci">↔️ Selalu mendatar</button>
+    <button type="button" id="putarTutup" style="min-height:40px;background:none;border:0;color:#cfe0d3;font-weight:600">Tutup</button>
   </div>
 </div>
 
@@ -904,26 +905,18 @@ statusMusik();
 // the menu panel is semi-transparent: hide the Gaia bar / river alert behind it so texts never overlap
 new MutationObserver(() => document.body.classList.toggle('sheet-on', !el('sheet').hidden)).observe(el('sheet'), { attributes: true, attributeFilter: ['hidden'] });
 addEventListener('pointerdown', () => window.TN_SUARA && TN_SUARA.mulai(), { once: true, capture: true });
-/* ---- Phones: the player picks the orientation (5 Dec 2026, fixed 6 Dec) ----
-   Nothing rotates on its own. On the first visit a phone gets a choice: upright or landscape; ⛶ opens it again.
-   Android Chrome / Samsung Internet: landscape enters fullscreen and locks the screen (that tap is the gesture).
-   Everywhere else (iPhone Safari, WhatsApp / Instagram browsers, rotation lock on) the choice still works:
-   when the phone is held the other way the page is turned 90° with CSS (terapkanRotasi), so the layout always
-   matches the choice. Turning the phone to match removes the CSS turn by itself. */
+/* ---- Phones: screen orientation (9 Dec 2026) ----
+   Default 'auto': the layout simply follows how the phone is held, checked on every rotate/resize signal the
+   browser gives (orientation media query, screen.orientation, visualViewport, resize), right away and again
+   shortly after (iOS reports the new size late). No first-visit question, no CSS turn, no fullscreen lock.
+   The ⛶ button can still lock 'tegak' or 'mendatar' for phones whose rotation lock is on: then a phone held the
+   other way is turned 90° with CSS (terapkanRotasi), and Android Chrome also gets a real fullscreen lock. */
 const HP = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 540;
-const ORIENT_KEY = 'tn_orientasi';   // 'tegak' | 'mendatar'
-const bacaOrientasi = () => {
-  try {
-    const v = localStorage.getItem(ORIENT_KEY);
-    if (v === 'tegak' || v === 'mendatar') return v;
-    if (localStorage.getItem('tn_main_tegak') === '1') return 'tegak';   // choice saved by the old version
-  } catch (e) {}
-  return null;
-};
-const simpanOrientasi = v => { try { localStorage.setItem(ORIENT_KEY, v); localStorage.removeItem('tn_main_tegak'); } catch (e) {} };
+const ORIENT_KEY = 'tn_layar';   // 'auto' | 'tegak' | 'mendatar' (choices saved by older versions are ignored: everyone starts on auto)
+const bacaOrientasi = () => { try { const v = localStorage.getItem(ORIENT_KEY); if (v === 'tegak' || v === 'mendatar') return v; } catch (e) {} return 'auto'; };
+const simpanOrientasi = v => { try { localStorage.setItem(ORIENT_KEY, v); localStorage.removeItem('tn_orientasi'); localStorage.removeItem('tn_main_tegak'); } catch (e) {} };
 const IPHONE = /iPhone|iPod/.test(navigator.userAgent);
 const bisaKunci = () => !IPHONE && !!(document.documentElement.requestFullscreen && screen.orientation && screen.orientation.lock);
-let pilihUlang = false;   // ⛶ pressed: show the choice even if one is saved
 async function kunciLayar(arah) {
   if (!bisaKunci()) return false;
   try {
@@ -932,39 +925,56 @@ async function kunciLayar(arah) {
     return true;
   } catch (e) { return false; }
 }
-function cekPutar() {
-  const pilihan = bacaOrientasi();
-  const tanya = HP && (pilihUlang || !pilihan);
-  const fisikTegak = innerHeight >= innerWidth;
-  let rot = 0;
-  if (HP && pilihan === 'mendatar' && fisikTegak) rot = 90;
-  if (HP && pilihan === 'tegak' && !fisikTegak) rot = -90;
-  terapkanRotasi(rot);
-  el('putarBox').hidden = !tanya;
-  el('putarIkon').classList.add('diam');
-  el('putarKunci').textContent = '↔️ Mendatar: lahan lebih luas' + (pilihan === 'mendatar' ? ' ✓' : '');
-  el('putarTegak').textContent = '↕️ Tegak: main satu tangan' + (pilihan === 'tegak' ? ' ✓' : '');
+function lepasLayar() {   // back to the phone's own rotation: no lock, no fullscreen, no CSS turn
+  try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {}
+  if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+  if (ROT) terapkanRotasi(0);
 }
-let putarT = 0;
-const cekPutarNanti = () => { clearTimeout(putarT); putarT = setTimeout(cekPutar, 120); };   // iOS reports the new size a moment after rotating
+const fisikTegak = () => innerHeight >= innerWidth;   // the window keeps the physical size even while the page is turned
+let rotTerakhir = null;
+function cekPutar() {
+  const pilihan = bacaOrientasi(), tegak = fisikTegak();
+  let rot = 0;
+  if (HP && pilihan === 'mendatar' && tegak) rot = 90;
+  if (HP && pilihan === 'tegak' && !tegak) rot = -90;
+  if (rot !== ROT || rotTerakhir === null) terapkanRotasi(rot);
+  rotTerakhir = rot;
+  el('putarAuto').textContent = '🔄 Otomatis: ikuti posisi HP' + (pilihan === 'auto' ? ' ✓' : '');
+  el('putarTegak').textContent = '↕️ Selalu tegak' + (pilihan === 'tegak' ? ' ✓' : '');
+  el('putarKunci').textContent = '↔️ Selalu mendatar' + (pilihan === 'mendatar' ? ' ✓' : '');
+}
+let putarT1 = 0, putarT2 = 0;
+const cekPutarNanti = () => {   // right away, next frame, and twice more while the browser settles on the new size
+  cekPutar(); requestAnimationFrame(cekPutar);
+  clearTimeout(putarT1); clearTimeout(putarT2);
+  putarT1 = setTimeout(cekPutar, 150); putarT2 = setTimeout(cekPutar, 600);
+};
 function pilihOrientasi(v) {
-  simpanOrientasi(v); pilihUlang = false;
+  simpanOrientasi(v);
   el('putarBox').hidden = true;
   if (v === 'mendatar') kunciLayar('landscape').finally(cekPutarNanti);
-  else { try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {}
+  else if (v === 'tegak') { try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {}
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {}).finally(cekPutarNanti); }
-  cekPutar();
-  el('status').textContent = v === 'mendatar' ? '↔️ Tampilan mendatar aktif. Ganti kapan saja lewat tombol ⛶.' : '↕️ Tampilan tegak aktif. Ganti kapan saja lewat tombol ⛶.';
+  else lepasLayar();
+  cekPutarNanti();
+  el('status').textContent = v === 'auto' ? '🔄 Tampilan otomatis mengikuti posisi HP.' : (v === 'mendatar' ? '↔️ Tampilan dikunci mendatar.' : '↕️ Tampilan dikunci tegak.') + ' Ganti kapan saja lewat tombol ⛶.';
 }
 if (HP) {
   el('bLayar').hidden = false;
-  el('bLayar').title = 'Ganti tampilan: tegak / mendatar';
-  el('bLayar').setAttribute('aria-label', 'Ganti tampilan tegak atau mendatar');
+  el('bLayar').title = 'Tampilan layar: otomatis / tegak / mendatar';
+  el('bLayar').setAttribute('aria-label', 'Atur tampilan layar');
   addEventListener('resize', cekPutarNanti);
   addEventListener('orientationchange', cekPutarNanti);
+  if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', cekPutarNanti);
+  if (window.visualViewport) visualViewport.addEventListener('resize', cekPutarNanti);
+  const mqTegak = matchMedia('(orientation: portrait)');
+  if (mqTegak.addEventListener) mqTegak.addEventListener('change', cekPutarNanti);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) cekPutarNanti(); });
+  el('putarAuto').onclick = () => pilihOrientasi('auto');
   el('putarTegak').onclick = () => pilihOrientasi('tegak');
   el('putarKunci').onclick = () => pilihOrientasi('mendatar');
-  el('bLayar').onclick = () => { pilihUlang = true; cekPutar(); };
+  el('putarTutup').onclick = () => { el('putarBox').hidden = true; };
+  el('bLayar').onclick = () => { cekPutar(); el('putarBox').hidden = false; el('putarAuto').focus(); };
   cekPutar();
 }
 document.addEventListener('input', e => { if (e.target.id === 'lpHarga') { e.target.value = e.target.value.replace(/[^0-9]/g, '').slice(0, 8); pratinjauHarga(); } });
@@ -2814,11 +2824,13 @@ document.addEventListener('change', e => {
 });
 async function logout() {
   await fetch('/keluar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+  lepasLayar();   // the landing page must not inherit a locked / turned game screen
   location.href = '/';
 }
 async function resetAkun() {
   if (!confirm('Mulai ulang dari awal? Seluruh progres akun ini akan direset dan opening cinematic diputar lagi.')) return;
   await send({ aksi: 'reset_sim' });
+  lepasLayar();
   location.href = '/';
 }
 

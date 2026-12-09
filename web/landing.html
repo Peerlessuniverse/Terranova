@@ -303,6 +303,14 @@ footer p{margin:4px 0}
 .kw-poin p{margin:0;font-size:14px;line-height:1.5}
 .kw-sub{margin:26px 0 0;font:700 22px/1.2 var(--serif);color:#2f6b4f}
 @media (max-width:860px){.kw-grid{grid-template-columns:1fr}}
+/* phones (9 Dec 2026): the page follows how the phone is held, upright or sideways */
+@media (max-width:480px){ .top{gap:8px;padding:8px 12px} .brand{min-width:0;flex:1 1 auto;overflow:hidden} .brand b{font-size:17px;letter-spacing:0;overflow:hidden;text-overflow:ellipsis} .brand img{width:30px;height:30px} .btn-masuk{padding:7px 12px} }
+@media (orientation:landscape) and (max-height:520px){
+  .top{padding:4px 16px} .brand img{width:30px;height:30px} .brand b{font-size:18px} .btn-masuk{padding:5px 12px}
+  .hero2{grid-template-columns:minmax(0,1fr) minmax(0,.85fr);gap:20px;padding-top:12px}
+  .hero2 h1{font-size:28px;margin-bottom:8px} .hero2 .sub{font-size:14px;line-height:1.45;margin-bottom:12px}
+  .h2-gambar .hp{width:22%}
+}
 </style>
 </head>
 <body>
