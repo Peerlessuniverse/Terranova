@@ -1829,7 +1829,7 @@ function sheetKios(id, s, closeBtn) {
   if (id === 'sirkular') {   // 9 Dec 2026: buys back Kang Ujang's products (BBM and kreasi), showing the loop closing
     const K = meta.kreasi || {}, hk = meta.harga_kreasi || {}, hb = hp.bbm || {}, liter = (s.bbm_ml || 0) / 1000;
     const kartu = Object.entries(K).map(([kunci, r]) => {
-      const n = (s.kreasi || {})[kunci] || 0, h = hk[kunci] || r.ref;
+      const n = (s.kreasi || {})[kunci] || 0, h = hk[kunci] || Math.round(r.ref * 0.8);
       return `<div class="card-box"><b>${r.ik} ${esc(r.nama)}</b><small>Di gudang: <b>${n} buah</b> · dibeli ${h.toLocaleString('id-ID')} GC per buah</small>
         <button class="act ${n ? 'hint' : ''}" data-a="jual_kreasi" data-jenis="${kunci}" ${n ? '' : 'disabled'}><b>💰 Jual 1 buah</b><small>${n ? `+${h.toLocaleString('id-ID')} GC` : 'Buat dulu di kios Kang Ujang'}</small></button></div>`;
     }).join('');
@@ -1839,7 +1839,7 @@ function sheetKios(id, s, closeBtn) {
       ${jual([['bbm', '⛽ BBM Plastik (1 L)', hb.gc || 9000, liter.toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' L', liter >= 1]])}
       <p class="sh-note">BBM dijual ke bengkel dan nelayan sekitar sebagai bahan bakar mesin. Buat BBM di kios 🪑 Kang Ujang (pirolisis).</p>
       <h4 class="sh-sub">🪑 Produk kreasi dari sampah</h4>
-      <p class="sh-note">Dibeli per buah dengan harga pasar. Barang yang terpasang di lahan simpan dulu ke gudang (ketuk barangnya di lahan).</p>
+      <p class="sh-note">Dibeli per buah seharga 80% harga acuan (Teh Nining perlu untung saat menjualnya lagi ke warga). Barang yang terpasang di lahan simpan dulu ke gudang (ketuk barangnya di lahan).</p>
       <div class="grid">${kartu}</div>`;
   }
   if (id === 'transformasi') {   // Evaluasi setelah deploy 4 #8

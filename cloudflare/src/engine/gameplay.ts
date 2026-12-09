@@ -736,8 +736,9 @@ function hargaKarma(s: GameState, gc: number): number {
   return Math.max(1, gc + Math.trunc((gc * tingkatKarma(s).harga_pct) / 100));
 }
 
+export const BELI_KEMBALI_PCT = 80;   // Teh Nining pays 80% of the reference price, so pyrolysis (Gaia's requirement) stays worth doing
 function hargaKreasi(s: GameState, k: string, cfg: RuntimeConfig): number {   // buy-back price at Teh Nining's shop
-  return hargaKarma(s, Math.round(KREASI[k].ref * cfg.price_multiplier));
+  return hargaKarma(s, Math.round((KREASI[k].ref * BELI_KEMBALI_PCT / 100) * cfg.price_multiplier));
 }
 
 function catatanKarma(s: GameState): string {
@@ -2449,7 +2450,7 @@ export function aksi(s: GameState, payload: GameState, kini: number, cfg: Runtim
       s.pernah_jual = true;
       return 'Penjualan 1 ikat sayur berhasil (+1.200 GC).';
     }
-    // Teh Nining's circular shop buys back the products made at Kang Ujang's kiosk, one piece at a time, at the
+    // Teh Nining's circular shop buys back the products made at Kang Ujang's kiosk, one piece at a time, at 80% of the
     // reference market price (karma and Mitra Hijau events apply as for other produce)
     if (barang === 'kreasi') {
       const k = String(payload.jenis ?? '');
